@@ -20,7 +20,7 @@ static func check(d: BoardDef) -> PackedStringArray:
 			_gap(bad, minf(d.ax[i], d.width - d.ax[i]) - d.cr[i], a.id, "wall")
 			if Det.seg_dist(d.ax[i], d.ay[i], 2.0, 1.5, 18.0, 1.5) - d.cr[i] < 1.75:
 				bad.append("%s is inside the launch bay" % a.id)
-		elif d.ay[i] > 2.0:
+		elif d.ay[i] > 2.0 and not _is_underside(d, i):
 			var slope := absf(atan2(d.by[i] - d.ay[i], absf(d.bx[i] - d.ax[i])))
 			if rad_to_deg(slope) < 12.0:
 				bad.append("%s is flatter than 12 degrees" % a.id)
@@ -43,6 +43,13 @@ static func check(d: BoardDef) -> PackedStringArray:
 					if g < MIN_GAP:
 						bad.append("%s is %.2f D from the chute lip" % [d.elements[d.owner[i]].id, g])
 	return bad
+
+## True if another part of the same element covers this one from above.
+static func _is_underside(d: BoardDef, i: int) -> bool:
+	for j in d.cr.size():
+		if j != i and d.owner[j] == d.owner[i] and d.ay[j] + d.by[j] < d.ay[i] + d.by[i]:
+			return true
+	return false
 
 static func _gap(bad: PackedStringArray, g: float, a: String, b: String) -> void:
 	if g < MIN_GAP - 0.0001 and g > MAX_BLOCKED_GAP:

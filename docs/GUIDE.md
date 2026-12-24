@@ -25,10 +25,13 @@
 
 ```sh
 tools/gd.sh tests/run_tests.gd      # all core tests; ends with an exit code
-tools/gd.sh tools/soak.gd 900       # many drops, prints extraction rates and stalls
+tools/gd.sh tools/soak.gd 900 0 brass   # many drops on floor 0-2: extraction rates and stalls
+Godot --path . --script tools/lab_shot.gd -- folder   # pictures of a real drop (opens a window)
 ```
 
 `tools/gd.sh` finds Godot in /Applications. Set `GODOT` to use another path. After adding or pulling scripts, run Godot with `--headless --path . --import` once so class names are found.
+
+Extraction targets: about 55 to 70% on the first floor and 35 to 48% on the third, for the soak tool's `bot`, which nudges but does not aim.
 
 ## Units
 
@@ -52,6 +55,9 @@ stage.play_replay(replay, speed)            # such as stage.last_replay
 | `board_event(event: Dictionary)` | Every event, including impacts |
 | `drop_updated(live: Dictionary)` | Each frame during a drop. For the display |
 | `drop_finished(result: Dictionary)` | Once, after every split piece has finished |
+| `replay_finished()` | A replay ended. Replays send events but never `drop_finished` |
+
+Settings to expose: `stage.shake_scale` (0 to 1) and `stage.slowmo_enabled`.
 
 ### config (rules to board)
 
@@ -90,7 +96,7 @@ Rolling contact does not send impacts.
 
 All have `type` and `tick`; most have `orb`, `x`, `y`.
 
-`launch` (speed), `score` (element, element_type, flat_ac, add_mult, comp_mult), `chucker` (the star gate, opens the tulips), `tulip_catch`, `tulip_eject`, `risk_survived`, `shatter`, `crack` (risk peg failed but the orb lived), `cleave` (pieces), `orb_hit` (other, speed), `nudge` (dir), `fuse` (state: 0 standby, 1 armed, 2 warming, 3 critical, 4 lockout, 5 overdrive), `chute` (bullseye), `bypass`, `furnace` (miss_mm), `stall_puff`, `stall_flush`, `overload_vent`, `finished`.
+`launch` (speed), `score` (element, element_type, flat_ac, add_mult, comp_mult), `chucker` (the star gate, opens the tulips), `tulip_catch`, `tulip_eject`, `risk_survived`, `shatter`, `crack` (risk peg failed but the orb lived), `cleave` (pieces), `orb_hit` (other, speed), `nudge` (dir), `fuse` (state: 0 standby, 1 armed, 2 warming, 3 critical, 4 lockout, 5 overdrive), `chute` (bullseye), `bypass`, `furnace` (miss_mm), `stall_puff`, `stall_flush`, `overload_vent`, `finished`. The stage also sends `slowmo` (on) through `board_event`.
 
 ### drop_updated (live)
 
@@ -107,10 +113,10 @@ The board never works out a payout. One orb's yield is `(base + flat_ac) * (1 + 
 Sprites have their origin at the collider's centre, at 32 px per D for 1080p (render larger and scale down). Sizes come from `data/elements.json` and the board file:
 
 - Radii in D: pin 0.22, add peg 0.28, mult peg 0.30, compound peg 0.30, risk peg 0.32, gate post 0.22, small bumper 0.75, centre bumper 1.10, tulip body 0.60 (mouth opens to 3.0).
-- The chute mouth is `chute_width` between the lips (3.0, 2.6 and 2.35 D by floor, 15% narrower when critical). Lips have radius 0.22 and the sides go down 1.4 D. Make the left side, right side and shutter separate, because the width changes while it runs.
+- The chute mouth is `chute_width` between the lips (3.2, 2.6 and 2.35 D by floor, 15% narrower when critical). Lips have radius 0.22 and the sides go down 1.4 D. Make the left side, right side and shutter separate, because the width changes while it runs.
 - The furnace kills at y 28.4. It rises 1 D when critical, then keeps rising in overdrive.
 
-To use a sprite, add it to `data/skin.json`. Anything missing there is drawn as a plain shape, so art can arrive one piece at a time.
+`BoardStage` draws the board with `BoardArt` and the orbs with `OrbView` (see `art/README.md`). After moving a rail in the board file, run `tools/art/build_art.sh rails furnace_front`.
 
 ## Why our own physics
 

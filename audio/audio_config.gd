@@ -4,7 +4,7 @@ extends Resource
 
 @export_group("Buses")
 @export var bus_db := {}               ## Base level of each bus, in dB.
-@export var limiter_ceiling_db := -1.0
+@export var limiter_ceiling_db := -2.0  ## Sample peak. True peaks can land about 0.6 dB higher.
 @export_range(0.0, 1.0) var pan_width := 0.7
 @export var board_width := 20.0        ## Board units across, used to pan from x.
 

@@ -12,7 +12,7 @@ bus_db = {
 "UI": -2.0,
 "Focus": 0.0
 }
-limiter_ceiling_db = -1.0
+limiter_ceiling_db = -2.0
 pan_width = 0.7
 board_width = 20.0
 impulse_min = 0.3
@@ -120,6 +120,7 @@ game_events = {
 "chucker": "chucker",
 "tulip_catch": "tulip_catch",
 "tulip_eject": "tulip_eject",
+"chute": "hopper",
 "bypass": "hopper",
 "stall_puff": "air_puff",
 "stall_flush": "air_puff",
@@ -131,7 +132,7 @@ calm = {
 "grate": "calm_grate"
 }
 sequences = {
-"bank": [[0.0, "hopper"], [0.18, "lever"], [0.34, "kaching_{tier}"], [0.62, "split_flap"], [1.02, "receipt"]],
+"bank": [[0.0, "lever"], [0.16, "kaching_{tier}"], [0.44, "split_flap"], [0.84, "receipt"]],
 "reveal": [[0.25, "reveal"]],
 "loss_shatter": [[0.0, "shatter"], [0.55, "shard"]],
 "loss_furnace": [[0.0, "whoosh"], [0.85, "grate"]]

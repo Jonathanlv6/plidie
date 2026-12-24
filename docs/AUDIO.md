@@ -11,16 +11,17 @@ Nobody has listened to this audio yet. It has been measured, not judged by ear.
 
 | When | Call |
 |---|---|
-| Board added to the scene | Nothing. `Audio` finds any node with the `impact` and `board_event` signals and connects itself |
-| Entering the hub or a cabinet | `Audio.set_track("hub")` or `Audio.set_track("game")` |
+| Board added to the scene | Nothing. `Audio` finds any node with the `impact` and `board_event` signals and connects itself. Game music starts unless a track is already playing, and stops when the board leaves |
+| Changing music | `Audio.set_track("hub")`, `Audio.set_track("game")` or `Audio.set_track("")` |
 | Pulling the launcher, 0 to 1 | `Audio.set_charge(amount)` |
 | Payout banked | `Audio.bank(credits, x)` |
-| Slow motion starts, ends | `Audio.start_slowmo()`, `Audio.end_slowmo()` |
 | Perfect-condition reveal | `Audio.play_sequence("reveal")` |
 | Results and menus | `Audio.play("floor_cleared")`, `"run_won"`, `"run_lost"`, `"ui_move"`, `"ui_confirm"`, `"ui_back"`, `"ui_buy"`, `"ui_error"` |
 | Settings | `Audio.set_volume("Music", 0.8)`, `Audio.calm_mode = true` |
 
-The `chute` board event makes no sound by itself, because the bells depend on the payout. Call `Audio.bank()` for it.
+The `chute` event plays the orb landing in the hopper. The bells depend on the payout, so call `Audio.bank()` for those.
+
+These events make no sound of their own: `score` (its impact already played), `finished`, and `fuse` states 0 and 1.
 
 ## Rules the mix follows
 

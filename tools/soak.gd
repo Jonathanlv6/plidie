@@ -1,6 +1,20 @@
 extends SceneTree
 ## Drops many orbs and prints what happened.
-## godot --headless --path . --script tools/soak.gd -- 2000 [floor 0-2]
+## tools/gd.sh tools/soak.gd 2000 [floor 0-2]
+## "chute" is random aim with no nudges. "bot" steers toward the chute with its
+## two nudges when low on the board, which is roughly a careful new player.
+
+func bot(s: BoardSim) -> void:
+	var o := s.orbs[0]
+	if o.outcome != "" or o.y < 18.5 or o.y > 23.0 or o.vy < 0.0:
+		return
+	# Time to reach the mouth under gravity, then compare the two positions.
+	var t := (-o.vy + sqrt(o.vy * o.vy + 80.0 * (s.def.raw.chute.y - o.y))) / 40.0
+	var gap := BoardSim.chute_x_at(s.def.raw, s.floor_cfg, s.clock0 + s.tick + t * 120.0) - (o.x + o.vx * t)
+	var push: float = minf(s.T.nudge_side / o.mass / 0.4, s.T.nudge_max_dv) * t
+	var half := s.chute_w * 0.5 - 0.3
+	if absf(gap) > half and absf(absf(gap) - push) < half:
+		s.nudge(BoardSim.Nudge.RIGHT if gap > 0.0 else BoardSim.Nudge.LEFT)
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -9,16 +23,19 @@ func _init() -> void:
 	print("board problems: ", BoardLinter.check(BoardDef.build("brass_assay_frame")))
 	var t0 := Time.get_ticks_msec()
 	var ticks := 0
-	for mat in ["brass", "steel", "glass"]:
-		for wear in [0.0, 0.5, 1.0]:
+	for mat in (["brass", "steel", "glass"] if args.size() < 3 else [args[2]]):
+		for run in [[0.0, false], [0.5, false], [1.0, false], [0.0, true], [0.5, true], [1.0, true]]:
+			var wear: float = run[0]
 			var rng := Pcg32.new(77, 9)
 			var c := {}
 			var hits := 0; var dur := 0.0; var worst := 0.0; var ev := {}; var mult := 0.0; var split := 0
-			for i in n / 9:
+			for i in n / 18:
 				var s := BoardSim.new({"seed": i, "clock": rng.next_u32() % 100000, "floor": GameData.floors()[floor_i],
 					"orb": {"material": mat, "float": wear, "pattern_seed": i % 1000}})
 				s.launch(2.0 + 16.0 * rng.next_float(), -70.0 + 140.0 * rng.next_float(), 5.0 + 31.25 * rng.next_float(), -36.0 + 72.0 * rng.next_float())
 				while not s.finished:
+					if run[1]:
+						bot(s)
 					s.step()
 					for e in s.events:
 						if e.type in ["stall_puff", "stall_flush", "overload_vent", "chucker", "tulip_catch", "shatter", "crack"]:
@@ -28,8 +45,8 @@ func _init() -> void:
 				c[r.outcome] = c.get(r.outcome, 0) + 1
 				hits += r.peg_hits; dur += r.duration; worst = maxf(worst, r.duration); mult += (1.0 + r.add_mult) * r.comp_mult
 				split += int(r.split)
-			var m := float(n / 9)
-			print("%s %.1f  chute %.0f%%  %s  hits %.1f  mult x%.2f  %.1fs avg %.1fs max  split %d  %s" % [mat, wear, 100.0 * c.get("chute", 0) / m, c, hits / m, mult / m, dur / m, worst, split, ev])
+			var m := float(n / 18)
+			print("%s %s %.1f  chute %.0f%%  %s  hits %.1f  mult x%.2f  %.1fs avg %.1fs max  split %d  %s" % ["bot " if run[1] else "none", mat, wear, 100.0 * c.get("chute", 0) / m, c, hits / m, mult / m, dur / m, worst, split, ev])
 	var ms := Time.get_ticks_msec() - t0
 	print("%d ticks in %d ms = %.1f us a tick" % [ticks, ms, 1000.0 * ms / ticks])
 	quit()

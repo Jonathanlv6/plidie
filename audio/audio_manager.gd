@@ -6,6 +6,9 @@ extends Node
 ## It only listens. It never touches the simulation, its random numbers or
 ## Engine.time_scale, and it keeps its own real-time clock.
 
+## A sound was started. For captions, tests and tuning.
+signal sound_played(sound: String, x: float)
+
 const CONFIG_PATH := "res://audio/audio_config.tres"
 const BUSES: Array[String] = ["Music", "Ambience", "SFX", "Chimes", "UI", "Focus"]
 const PAN_STEPS := 5
@@ -37,13 +40,15 @@ var _track_level := {"hub": 0.0, "game": 0.0}
 var _draft_level := 0.0
 var _draft_target := 0.0
 var _klaxon_rate := 0.0
-var _klaxon_next := 0
+var _klaxon_next := 0.0
 var _queue: Array[Dictionary] = []
 var _last_hit := {}
 var _milestones_done := {}
-var _slowmo_until := 0
+var _slowmo_until := 0.0
 var _slowmo_players: Array[AudioStreamPlayer] = []
-var _last_ms := 0
+var _now := 0.0                        ## Real milliseconds, advanced once a frame.
+var _stage: Object
+var _in_drop := false
 var _warned := {}
 
 ## Counters for tests and tuning.
@@ -60,7 +65,6 @@ func _ready() -> void:
 	_oneshots = _pool(16)
 	_load_all()
 	_make_music()
-	_last_ms = Time.get_ticks_msec()
 	get_tree().node_added.connect(connect_stage)
 
 # --- Events from the game ------------------------------------------------------
@@ -68,20 +72,37 @@ func _ready() -> void:
 func connect_stage(stage: Object) -> void:
 	if stage == null or not (stage.has_signal("impact") and stage.has_signal("board_event")):
 		return
-	if not stage.is_connected("impact", on_impact):
-		stage.connect("impact", on_impact)
-	if not stage.is_connected("board_event", on_board_event):
-		stage.connect("board_event", on_board_event)
+	if stage.is_connected("impact", on_impact):
+		return
+	stage.connect("impact", on_impact)
+	stage.connect("board_event", on_board_event)
+	_stage = stage
+	if _track == "":
+		set_track("game")
+	if stage is Node:
+		stage.tree_exiting.connect(_on_stage_left.bind(stage))
+
+func _on_stage_left(stage: Object) -> void:
+	if stage != _stage:
+		return
+	_stage = null
+	end_drop()
+	if _track == "game":
+		set_track("")
 
 ## Unknown materials and surfaces fall back to brass.
 func on_impact(e: Dictionary) -> void:
+	if not _in_drop:          # replays send no launch event
+		start_drop()
 	impact(str(e.get("material", "")), str(e.get("surface", "")), str(e.get("element_type", "")), float(e.get("impulse", 0.0)),
 		float(e.get("x", NAN)), int(e.get("hits", 0)), "%s:%s" % [e.get("orb", 0), e.get("element", "")])
 
 ## board_event repeats every impact, so those are skipped here. Types with no sound are ignored.
-## A "chute" event is silent here: call bank(), which needs the payout.
+## A "chute" event plays the orb landing. The bells need the payout: call bank().
 func on_board_event(e: Dictionary) -> void:
 	var x := float(e.get("x", NAN))
+	if e.get("type", "") in ["chute", "bypass", "furnace", "shatter"]:
+		end_slowmo()          # the outcome lands at full level
 	match str(e.get("type", "")):
 		"impact":
 			pass
@@ -93,6 +114,11 @@ func on_board_event(e: Dictionary) -> void:
 		"launch":
 			start_drop()
 			play("release", x)
+		"slowmo":
+			if e.get("on", false):
+				start_slowmo()
+			else:
+				end_slowmo()
 		"finished":
 			end_drop()
 		var type:
@@ -104,6 +130,7 @@ func on_board_event(e: Dictionary) -> void:
 
 ## Call once when a drop starts, before its impacts.
 func start_drop() -> void:
+	_in_drop = true
 	_milestones_done.clear()
 	_last_hit.clear()
 	stop_loop("charge")
@@ -111,9 +138,9 @@ func start_drop() -> void:
 
 ## hits is how many scoring pegs this orb has struck, counting this one.
 func impact(material: String, surface: String, element: String, impulse: float, x := NAN, hits := 0, key := "") -> void:
-	var now := Time.get_ticks_msec()
+	var now := _now
 	if key != "":
-		if now - int(_last_hit.get(key, -100000)) < config.retrigger_ms:
+		if now - float(_last_hit.get(key, -100000.0)) < config.retrigger_ms:
 			stats.retrigger_blocked += 1
 			return
 		_last_hit[key] = now
@@ -136,6 +163,7 @@ func impact(material: String, surface: String, element: String, impulse: float, 
 		surf = "risk_peg_calm"
 	if _voice(_surfaces, _pick("surface/" + surf), level + config.surface_db + body_extra, x, "SFX"):
 		stats.surface += 1
+	sound_played.emit("hit_" + surf, x)
 
 func strength_of(impulse: float) -> String:
 	if impulse >= config.strength_steps[1]:
@@ -171,13 +199,14 @@ func play(sound: String, x := NAN, extra_db := 0.0) -> AudioStreamPlayer:
 	var p := _free(_oneshots)
 	if p == null:
 		p = _oldest(_oneshots)
+	sound_played.emit(sound, x)
 	_start(p, _pick(sound), float(s.get("db", 0.0)) + extra_db, x, s.get("bus", "SFX"), 1.0)
 	return p
 
 func play_sequence(sequence: String, x := NAN, tier := 1) -> void:
-	var now := Time.get_ticks_msec()
+	var now := _now
 	for step: Array in config.sequences[sequence]:
-		_queue.append({"at": now + int(float(step[0]) * 1000.0), "sound": String(step[1]).format({"tier": tier}), "x": x})
+		_queue.append({"at": now + float(step[0]) * 1000.0, "sound": String(step[1]).format({"tier": tier}), "x": x})
 	_run_queue(now)
 
 func payout_tier(payout: float) -> int:
@@ -193,7 +222,7 @@ func bank(payout: float, x := NAN) -> void:
 	var tier := payout_tier(payout)
 	play_sequence("bank", x, tier)
 	if tier >= config.coin_rattle_tier:
-		_queue.append({"at": Time.get_ticks_msec() + 500, "sound": "coins", "x": x})
+		_queue.append({"at": _now + 320.0, "sound": "coins", "x": x})
 
 func start_loop(sound: String, level_db := 0.0) -> void:
 	var p: AudioStreamPlayer = _loops[sound]
@@ -240,13 +269,14 @@ func set_fuse(state: int) -> void:
 	set_heat(f.heat)
 	_draft_target = f.draft
 	if f.klaxon > 0.0 and _klaxon_rate <= 0.0:
-		_klaxon_next = Time.get_ticks_msec()
+		_klaxon_next = _now
 	_klaxon_rate = f.klaxon
 	if f.has("enter"):
 		play(f.enter)
 
 ## Call when the last orb is done.
 func end_drop() -> void:
+	_in_drop = false
 	set_flight(false)
 	set_fuse(0)
 	end_slowmo()
@@ -256,14 +286,14 @@ func end_drop() -> void:
 func start_slowmo() -> void:
 	if _slowmo_until > 0:
 		return
-	_slowmo_until = Time.get_ticks_msec() + int(config.slowmo_max_s * 1000.0)
+	_slowmo_until = _now + config.slowmo_max_s * 1000.0
 	for s in config.slowmo_sounds:
 		_slowmo_players.append(play(s))
 
 func end_slowmo() -> void:
-	if _slowmo_until == 0:
+	if _slowmo_until == 0.0:
 		return
-	_slowmo_until = 0
+	_slowmo_until = 0.0
 	for p in _slowmo_players:
 		if p and p.bus == &"Focus":
 			p.stop()
@@ -283,18 +313,28 @@ func set_volume(bus: String, volume: float) -> void:
 		_muted["Focus"] = _muted["SFX"]
 	_apply_buses()
 
+func _exit_tree() -> void:
+	for p in find_children("*", "AudioStreamPlayer", false, false):
+		p.stop()
+		p.stream = null
+
 # --- Internals -----------------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
-	var now := Time.get_ticks_msec()
-	var dt := minf((now - _last_ms) / 1000.0, 0.1)   # real seconds, so slow motion never stretches a fade
-	_last_ms = now
+func _process(delta: float) -> void:
+	# Real seconds, so slow motion never stretches a fade. Built from delta, so Movie Maker stays in step too.
+	var real := delta / Engine.time_scale if Engine.time_scale > 0.0 else 1.0 / maxf(Engine.get_frames_per_second(), 30.0)
+	_now += real * 1000.0
+	var now := _now
+	var dt := minf(real, 0.1)
+	# Starting a new drop in the middle of one sends no "finished" event.
+	if _in_drop and is_instance_valid(_stage) and _stage is BoardStage and _stage.mode in [BoardStage.Mode.EMPTY, BoardStage.Mode.AIMING]:
+		end_drop()
 	if _slowmo_until > 0 and now >= _slowmo_until:
 		end_slowmo()
 	_run_queue(now)
 	if _klaxon_rate > 0.0 and now >= _klaxon_next:
 		play("klaxon")
-		_klaxon_next = now + int(1000.0 / _klaxon_rate)
+		_klaxon_next = now + 1000.0 / _klaxon_rate
 	_fade_slowmo(dt)
 	for i in STEMS.size():
 		var s := STEMS[i]
@@ -314,7 +354,7 @@ func _process(_delta: float) -> void:
 	elif _loops["furnace_draft"].playing:
 		stop_loop("furnace_draft")
 
-func _run_queue(now: int) -> void:
+func _run_queue(now: float) -> void:
 	var due := _queue.filter(func(q: Dictionary) -> bool: return q.at <= now)
 	if due.is_empty():
 		return

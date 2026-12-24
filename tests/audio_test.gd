@@ -7,6 +7,7 @@ class Stage extends Node2D:
 	signal impact(event: Dictionary)
 	signal board_event(event: Dictionary)
 
+const EVENT_TYPES := ["launch", "score", "chucker", "tulip_catch", "tulip_eject", "risk_survived", "shatter", "crack", "cleave", "orb_hit", "nudge", "fuse", "chute", "bypass", "furnace", "stall_puff", "stall_flush", "overload_vent", "finished", "slowmo", "impact"]
 const SURFACE_OF := {"pin": "brass", "mult_peg": "bronze", "bumper": "bumper"}
 
 var audio: Node
@@ -53,7 +54,7 @@ func record(s: float) -> Dictionary:
 	return {"n": frames.size(), "peak_db": linear_to_db(maxf(peak, 1e-6)), "rms_db": 10.0 * log((l + r) / n + 1e-12) / log(10.0), "l": l, "r": r}
 
 func hit(orb: int, el: int, type: String, impulse: float, x: float, hits: int, mat := "brass") -> Dictionary:
-	return {"orb": orb, "element": el, "element_type": type, "surface": SURFACE_OF[type], "material": mat, "x": x, "y": 5.0, "nx": 0.0, "ny": -1.0, "speed": 8.0, "impulse": impulse, "hits": hits, "kick": type == "bumper", "tick": 0}
+	return {"orb": orb, "element": "e%d" % el, "element_type": type, "surface": SURFACE_OF[type], "material": mat, "x": x, "y": 5.0, "nx": 0.0, "ny": -1.0, "speed": 8.0, "impulse": impulse, "hits": hits, "kick": type == "bumper", "tick": 0}
 
 func playing(pool: Array) -> int:
 	return pool.filter(func(p: AudioStreamPlayer) -> bool: return p.playing).size()
@@ -117,7 +118,7 @@ func _run() -> void:
 	await wait(2.1)
 
 	# 60 orbs landing together, over running music.
-	audio.set_track("game")
+	check(audio._track == "game", "game music starts with the board")
 	audio.set_flight(true)
 	audio.set_fuse(3)
 	await wait(1.0)
@@ -135,7 +136,7 @@ func _run() -> void:
 	check(playing(audio._chimes) <= 10 and audio.stats.chime - chime0 == 10 and audio.stats.chime_overflow - over0 == 30, "60-orb burst: 10 chimes sound, 30 fall back to quiet bodies")
 	check(playing(audio._bodies) <= 14 and playing(audio._surfaces) <= 14, "60-orb burst: body and surface voices stay in their limits")
 	a = await record(0.8)
-	check(a.peak_db <= -0.9, "60-orb burst: Master peak %.2f dBFS, under the limiter" % a.peak_db)
+	check(a.peak_db <= -1.9, "60-orb burst: Master peak %.2f dBFS, under the limiter" % a.peak_db)
 	check(us < 8000, "60-orb burst handled in %.2f ms of game time" % (us / 1000.0))
 
 	# Repeated bursts, as in a full split swarm.
@@ -164,7 +165,7 @@ func _run() -> void:
 
 	var normal := await record(0.6)
 	var began := Time.get_ticks_msec()
-	audio.start_slowmo()
+	stage.board_event.emit({"type": "slowmo", "on": true, "tick": 1})
 	await wait(0.35)
 	check(audio._filters.Music.cutoff_hz < 700.0 and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) < -15.0, "slow motion: 650 Hz low-pass and duck are on")
 	check(audio._oneshots.any(func(p: AudioStreamPlayer) -> bool: return p.playing and p.bus == &"Focus"), "slow motion: heartbeat, scrape and draft are playing")
@@ -179,10 +180,19 @@ func _run() -> void:
 
 	audio.bank(2000.0, 10.0)
 	check(audio.payout_tier(0) == 1 and audio.payout_tier(200) == 2 and audio.payout_tier(600) == 3 and audio.payout_tier(9999) == 4, "payout tiers")
-	check(audio._queue.size() == 5, "bank sequence is queued (4 later steps and coins)")
+	check(audio._queue.size() == 4, "bank sequence is queued (3 later steps and coins)")
 	await wait(1.2)
 	check(audio._queue.is_empty(), "bank sequence finishes on time")
 
+	stage.board_event.emit({"type": "slowmo", "on": true, "tick": 1})
+	stage.board_event.emit({"type": "slowmo", "on": false, "tick": 2})
+	check(not audio.is_slowmo(), "the board can end slow motion early")
+	var known := {}
+	for f in ["res://src/sim/board_sim.gd", "res://src/board/board_stage.gd"]:
+		var re := RegEx.create_from_string("[{]\"type\": \"([a-z_]+)\"")
+		for m in re.search_all(FileAccess.get_file_as_string(f)):
+			known[m.get_string(1)] = true
+	check(known.size() == EVENT_TYPES.size() and EVENT_TYPES.all(func(t: String) -> bool: return known.has(t)), "the board sends the %d event types the audio was written for" % EVENT_TYPES.size())
 	audio.calm_mode = true
 	audio.play("shatter")
 	check(audio._oneshots.any(func(p: AudioStreamPlayer) -> bool: return p.playing and p.stream in audio._streams["calm_shatter"]), "calm option swaps the shatter")

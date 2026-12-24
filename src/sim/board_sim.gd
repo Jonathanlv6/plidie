@@ -111,9 +111,10 @@ static func normalise(cfg: Dictionary) -> Dictionary:
 	return out
 
 ## Where the chute is at a board clock tick. The view uses this while aiming.
-static func chute_x_at(board: Dictionary, speed: float, clock: float) -> float:
+static func chute_x_at(board: Dictionary, floor_data: Dictionary, clock: float) -> float:
 	var c: Dictionary = board.chute
-	return c.x + c.travel * Det.dsin(clock * DT * speed / c.travel)
+	var travel: float = minf(floor_data.chute_travel, c.travel)
+	return c.x + travel * Det.dsin(clock * DT * floor_data.chute_speed / travel)
 
 ## Chance that this orb shatters on a risk peg, so the screen can show it.
 func risk_chance(base := 0.15) -> float:
@@ -239,10 +240,9 @@ func _update_machine() -> void:
 		elif st == Fuse.LOCKOUT:
 			lockout_tick = tick
 		_emit({"type": "fuse", "state": int(st)})
-	var speed: float = floor_cfg.chute_speed
 	var clock := clock0 + tick
-	chute_x = chute_x_at(def.raw, speed, clock)
-	chute_vx = (chute_x_at(def.raw, speed, clock + 1) - chute_x) * TICKS
+	chute_x = chute_x_at(def.raw, floor_cfg, clock)
+	chute_vx = (chute_x_at(def.raw, floor_cfg, clock + 1) - chute_x) * TICKS
 	var w0 := _width_at(tick)
 	chute_w = w0
 	chute_wv = (_width_at(tick + 1) - w0) * TICKS
