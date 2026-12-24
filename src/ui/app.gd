@@ -529,6 +529,11 @@ func open_pause() -> void:
 		col.add_child(UiKit.button("Quit the game", quit_game, "Quit")), close_overlay)
 
 
+func _top_up_text() -> String:
+	var up_to: int = int(run().terms["top_up"]) if run() != null else cfg.whole("run", "top_up")
+	return " Free brass orbs fill you up to %d on each floor. They are worth little and never come home." % up_to if up_to > 0 else ""
+
+
 func open_help() -> void:
 	open_overlay("How to play", func(col: VBoxContainer) -> void:
 		for row: Array in [
@@ -537,6 +542,7 @@ func open_help() -> void:
 			["Land", "The chute saves the orb and pays you. The furnace destroys it. Red risk pegs pay the most but can shatter it."],
 			["Bank or risk", "Bank takes the money. Risk carries the multiplier into that orb's next drop, and you can lose both."],
 			["Target", "Bank enough on each floor before the drops run out, or the run ends."],
+			["Orbs", "An orb rests after you bank it, until the next floor. Orbs you own are gone for good if you lose them." + _top_up_text()],
 			["Between floors", "Improve the board in the workshop, then leave with your money or go deeper."],
 			["Words", "AC is Assay Credits, the money. Shards are what is left of a lost orb. Wear runs from 0, like new, to 1."],
 		]:

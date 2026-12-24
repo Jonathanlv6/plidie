@@ -19,7 +19,7 @@ func build() -> void:
 	var v: VBoxContainer = UiKit.column(20)
 	add_child(v)
 	header(v, "Choose your orbs", UiKit.ac(p.credits))
-	v.add_child(UiKit.label("Three free brass orbs are loaded, so you can start right away. Swap in orbs you own, or add more, up to %d." % high, 26, UiKit.MUTED, true))
+	v.add_child(UiKit.label(_intro(high), 26, UiKit.MUTED, true))
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
@@ -78,3 +78,9 @@ func _start() -> void:
 		app.toast(why)
 		return
 	app.go("run")
+
+
+func _intro(high: int) -> String:
+	var free: int = app.cfg.whole("hub", "loaners")
+	var more: String = "Swap in orbs you own" + (", or add more, up to %d." % high if free < high else ".")
+	return "%d free brass orbs are loaded, so you can start right away. %s" % [free, more]

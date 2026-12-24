@@ -16,7 +16,7 @@ func test_hopper_limits() -> void:
 
 func test_floor_numbers() -> void:
 	var run: RunState = new_run()
-	var want: Array = [[250, 3, 16.0], [650, 3, 14.0], [1600, 3, 12.5]]
+	var want: Array = [[15, 3, 16.0], [20, 3, 14.0], [35, 3, 12.5]]
 	for i: int in 3:
 		run.floor_index = i
 		eq([run.quota(), run.drops_on(i), float(run.floor_data()["fuse_s"])], want[i], "floor %d" % i)
@@ -78,6 +78,7 @@ func test_carry_survives_to_next_floor() -> void:
 
 
 func test_missed_quota_forfeits_carried_orb() -> void:
+	cfg.floors()[0]["quota"] = 250
 	var run: RunState = new_run()
 	play(run, "o0", "chute", 2.0)
 	run.risk()
@@ -146,6 +147,7 @@ func test_running_out_of_orbs_ends_the_floor() -> void:
 
 
 func test_cannot_descend_without_orbs() -> void:
+	cfg.section("run")["top_up"] = 0
 	var run: RunState = new_run()
 	to_workshop(run)
 	run.leave_workshop()

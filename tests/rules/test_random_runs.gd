@@ -67,6 +67,7 @@ func _play_many(label: String) -> Dictionary:
 				ok(false, "orb %s twice in the vault" % o.id)
 				return ends
 			seen[o.id] = true
+	eq(p.vault.filter(func(o: OwnedOrb) -> bool: return o.loaner).size(), 0, "no free orb is ever kept")
 	print("     PROVISIONAL fake-board results, random play, %s, %d runs, longest %d steps: %s" % [label, RUNS, longest, ends])
 	return ends
 
@@ -76,7 +77,9 @@ func _broken(run: RunState, started_with: int) -> String:
 		return "credits do not add up"
 	if run.ledger < 0 or run.drops_left < 0:
 		return "negative number"
-	if run.hopper.size() + run.lost.size() != started_with:
+	# Free ones may join on a new floor, but no other orb appears or goes missing.
+	var all: Array[OwnedOrb] = run.hopper + run.lost
+	if all.size() < started_with or (all.size() > started_with and all.filter(func(o: OwnedOrb) -> bool: return o.loaner).size() < all.size() - started_with):
 		return "orb count changed"
 	var seen: Dictionary = {}
 	for o: OwnedOrb in run.hopper + run.lost:

@@ -2,13 +2,13 @@
   "version": 1,
   "run": {
     "floors": [
-      {"name": "Intake", "quota": 250, "drops": 3},
-      {"name": "Assay", "quota": 650, "drops": 3},
-      {"name": "Press", "quota": 1600, "drops": 3}
+      {"name": "Intake", "quota": 15, "drops": 3},
+      {"name": "Assay", "quota": 20, "drops": 3},
+      {"name": "Press", "quota": 35, "drops": 3}
     ],
     "hopper_min": 3,
     "hopper_max": 5,
-    "top_up": 0,
+    "top_up": 3,
     "nudges": 2,
     "miss_fine": 0.25
   },
