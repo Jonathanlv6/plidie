@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""What a nudge is worth: the same drops with and without nudges, on each floor.
+
+tools/nudge_lab.py DROPS "WAY" ["WAY" ...]     a way is options for tools/bots.gd, such as "react=0.3 finish_scale=1"
+
+Half-worn brass, random aim. Results are kept in build/nudges, so a stopped
+measurement goes on where it was.
+"""
+import os, subprocess, sys, time
+import bots
+
+CHUNK, JOBS = 500, 8
+
+
+def main():
+    drops, ways = int(sys.argv[1]), sys.argv[2:]
+    folder = os.path.join(bots.ROOT, "build", "nudges", bots.fingerprint())
+    os.makedirs(folder, exist_ok=True)
+
+    def base(way):  # a wider chute lands more without nudges too, so it has its own base
+        return " ".join(["no_nudge"] + [w for w in way.split() if w.startswith("wider=")])
+
+    def path(way, floor, first):
+        return os.path.join(folder, "%s-%d-%d" % (way.replace(" ", "_").replace("=", "_"), floor, first))
+
+    todo = [(w, f, n) for w in dict.fromkeys([base(w) for w in ways] + ways) for f in range(3)
+            for n in range(0, drops, CHUNK) if not os.path.exists(path(w, f, n))]
+    going = []
+    while todo or going:
+        while todo and len(going) < JOBS:
+            w, f, n = todo.pop(0)
+            log = open(path(w, f, n) + ".log", "w")
+            going.append((subprocess.Popen(["tools/gd.sh", "tools/bots.gd", "lab=%d" % CHUNK, "first=%d" % n, "floor=%d" % f,
+                                            "out=" + path(w, f, n), *w.split()], cwd=bots.ROOT, stdout=log, stderr=log), path(w, f, n)))
+        for g in [g for g in going if g[0].poll() is not None]:
+            going.remove(g)
+            if not os.path.exists(g[1]) or "ERROR" in open(g[1] + ".log").read():
+                sys.exit(open(g[1] + ".log").read()[:2000])
+        time.sleep(0.1)
+
+    def read(way, floor):
+        return "".join(open(path(way, floor, n)).read() for n in range(0, drops, CHUNK))[:drops]
+
+    for w in ways:
+        cells = []
+        for f in range(3):
+            a, b = read(base(w), f), read(w, f)
+            up = sum(x < y for x, y in zip(a, b))
+            down = sum(x > y for x, y in zip(a, b))
+            diff = (up - down) / drops
+            margin = 1.96 * ((up + down) / drops - diff ** 2) ** 0.5 / drops ** 0.5
+            cells.append("%.1f -> %.1f (%+.1f, margin %.1f)" % (100 * a.count("1") / drops, 100 * b.count("1") / drops, 100 * diff, 100 * margin))
+        print("%-44s %s" % (w, "   ".join(cells)))
+
+
+if __name__ == "__main__":
+    main()
