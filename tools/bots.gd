@@ -1,7 +1,7 @@
 extends SceneTree
 ## Bot play: whole runs through the real rules and the real board, no window.
 ## Use tools/bots.py, which starts several of these and adds up the results.
-##   tools/gd.sh tools/bots.gd out=FILE bot=beginner runs=100 first=0 seed=1 [targets=40,60,80] [give=ID] [orb=steel:0.2] [never_risk] [no_nudge] [chaser]
+##   tools/gd.sh tools/bots.gd out=FILE bot=beginner runs=100 first=0 seed=1 [targets=40,60,80] [give=ID] [orb=steel:0.2] [never_risk] [no_nudge] [chaser] [rash]
 ##   What if: [loaners=5] [drops=4] [wider=0.6] [risk_pegs=0]
 ## Every run starts with the free brass orbs, no credits and nothing owned.
 ##
@@ -12,7 +12,8 @@ extends SceneTree
 ##           looks only at the dots of each. Takes the one whose dots end nearest the middle,
 ##           leaving out dots that bounce back up over the launcher. Misses that aim by a random
 ##           amount (0.3 D, 3 degrees, 1.5 power). Nudges once the orb is past the bumpers (y 18.5)
-##           and looks like missing the chute. Judges the gap wrong by about one orb width, presses
+##           and looks like missing the chute, if one shove (about 3 orb widths) looks about right to fix it.
+##           Judges the gap wrong by about one orb width, presses
 ##           0.2 s late, and goes the wrong way 15% of the time. Banks 95% of the time, else risks. Takes a random free peg, puts
 ##           it in a random spot of the top two rows, and buys one random peg or relic it can pay for.
 ## SKILLED   Tries 8 aims, one of them its last good one, on 2 imagined drops each, and the best 3
@@ -36,6 +37,14 @@ var never_risk: bool = false
 var no_nudge: bool = false
 ## A beginner that nudges toward where the chute is now and forgets that it moves.
 var chaser: bool = false
+## A beginner that nudges at every likely miss, also when the shove is too big or too small.
+var rash: bool = false
+## The beginner's nudging: how far off it judges the gap (D), ticks from seeing to pressing,
+## how often it goes the wrong way, and where it starts to look.
+var off_by: float = 1.0
+var late: int = 24
+var wrong: float = 0.15
+var look_y: float = 18.5
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var aim: Dictionary = {}
 var touched: bool = false
@@ -57,6 +66,7 @@ func _init() -> void:
 	never_risk = a.has("never_risk")
 	no_nudge = a.has("no_nudge")
 	chaser = a.has("chaser")
+	rash = a.has("rash")
 	if a.has("targets"):
 		var t: PackedStringArray = str(a["targets"]).split(",")
 		for i: int in t.size():
@@ -70,6 +80,12 @@ func _init() -> void:
 		f["risk_pegs"] = int(a.get("risk_pegs", f["risk_pegs"]))
 		if a.has("risk_pegs"):
 			f["board"] = {"risk_pegs": f["risk_pegs"]}
+	for key: String in ["off_by", "late", "wrong", "look_y"]:
+		if a.has(key):
+			set(key, str_to_var(a[key]))
+	if a.has("lab"):
+		_lab(int(a["lab"]), int(a.get("floor", "0")), float(a.get("wear", "0.5")), int(a.get("way", "-1")))
+		return
 	var first: int = int(a.get("first", "0"))
 	if bot == "skilled":
 		_practise(int(a.get("seed", "1")), first)
@@ -104,6 +120,53 @@ func _new_run(run_seed: int) -> RunState:
 	var run: RunState = RunState.create(cfg, run_seed, board.capabilities(), board.sockets())
 	run.commit_hopper(_orbs())
 	return run
+
+
+## The same drops (seed, clock and random aim) nudged in different ways.
+func _lab(drops: int, floor_index: int, wear: float, only: int) -> void:
+	var run: RunState = _new_run(1)
+	run.floor_index = floor_index
+	run.begin_floor()
+	run.hopper[0].surface_float = wear
+	var config: Dictionary = board.config_for(run.spec_for(run.hopper[0].id))
+	var plain: Array[bool] = []
+	var no_nudges: Array = ["no nudges", "careless"]
+	var ways: Array = [["skilled", "skilled"], ["beginner", "beginner"],
+		["exact judgement", "beginner", {"off_by": 0.0}], ["never wrong way", "beginner", {"wrong": 0.0}],
+		["no delay", "beginner", {"late": 1}], ["exact, right way", "beginner", {"off_by": 0.0, "wrong": 0.0}],
+		["perfect, but no delay either", "beginner", {"off_by": 0.0, "wrong": 0.0, "late": 1}],
+		["nudges at every miss", "beginner", {"rash": true}], ["toward the chute as it is now", "beginner", {"chaser": true}]]
+	ways = [no_nudges, ways[only]] if only >= 0 else [no_nudges] + ways
+	for way: Array in ways:
+		bot = way[1]
+		var saved: int = 0
+		var spoiled: int = 0
+		var landed: int = 0
+		var used: int = 0
+		var had: Dictionary = {}
+		for key: String in way[2] if way.size() > 2 else {}:
+			had[key] = get(key)
+			set(key, way[2][key])
+		for i: int in drops:
+			rng.seed = SeedStream.derive(i, "lab")
+			config["seed"] = rng.randi()
+			config["clock"] = rng.randi_range(0, 99999)
+			var s: BoardSim = BoardSim.new(config)
+			s.quiet = true
+			s.launch(rng.randf_range(2.0, 18.0), rng.randf_range(-70.0, 70.0), rng.randf_range(5.0, 36.0), rng.randf_range(-36.0, 36.0))
+			used += _fall(s, run, false)
+			var hit: bool = s.result()["outcome"] == "chute"
+			landed += int(hit)
+			if way[0] == "no nudges":
+				plain.append(hit)
+			else:
+				saved += int(hit and not plain[i])
+				spoiled += int(plain[i] and not hit)
+		for key: String in had:
+			set(key, had[key])
+		print("late %d look %.1f off %.1f wrong %.2f  " % [late, look_y, off_by, wrong] + "%-14s floor %d wear %.2f  landed %.1f%%  saved %d  spoiled %d  nudges a drop %.2f" % [way[0], floor_index + 1, wear, 100.0 * landed / drops, saved, spoiled, float(used) / drops])
+	board.free()
+	quit()
 
 
 # --- Whole runs --------------------------------------------------------------
@@ -247,6 +310,7 @@ func _imagine(config: Dictionary, run: RunState, o: OwnedOrb, a: Dictionary, sta
 func _fall(s: BoardSim, run: RunState, real: bool, seen: Dictionary = {}) -> int:
 	var before: int = s.nudges_left
 	var press_at: int = -1
+	var error: float = rng.randfn(0.0, off_by) if bot == "beginner" else 0.0
 	var press: BoardSim.Nudge = BoardSim.Nudge.LEFT
 	while not s.finished:
 		var o: Orb = s.orbs[0]
@@ -254,11 +318,13 @@ func _fall(s: BoardSim, run: RunState, real: bool, seen: Dictionary = {}) -> int
 			if bot == "beginner":
 				if press_at == s.tick:
 					s.nudge(press)
-				elif press_at < s.tick and s.nudges_left > 0 and s.tick >= s.nudge_ready and o.y > 18.5 and o.y < 24.0 and o.vy > 0.0:
-					var gap: float = s.chute_x - o.x if chaser else _gap(s, o).x + rng.randfn(0.0, 1.0)
-					if absf(gap) > s.chute_w * 0.5:
-						press_at = s.tick + 24
-						press = BoardSim.Nudge.RIGHT if (gap > 0.0) != (rng.randf() < 0.15) else BoardSim.Nudge.LEFT
+				elif press_at < s.tick and s.nudges_left > 0 and s.tick >= s.nudge_ready and o.y > look_y and o.y < 24.0 and o.vy > 0.0:
+					var gap: float = s.chute_x - o.x if chaser else _gap(s, o).x + error
+					var reach: float = minf(s.T.nudge_side / o.mass / 0.4, s.T.nudge_max_dv) * maxf(0.0, _gap(s, o).y - late / 120.0)
+					if absf(gap) > s.chute_w * 0.5 and (rash or absf(absf(gap) - reach) < s.chute_w * 0.5):
+						press_at = s.tick + late
+						error = rng.randfn(0.0, off_by)
+						press = BoardSim.Nudge.RIGHT if (gap > 0.0) != (rng.randf() < wrong) else BoardSim.Nudge.LEFT
 			elif bot == "skilled":
 				_steer(s, o)
 			if real and bot != "careless":
