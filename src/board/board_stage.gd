@@ -124,7 +124,6 @@ func _open(s: BoardSim) -> void:
 	art.setup(sim.def.raw, types, sim.def.raw.name)
 	_world.add_child(art)
 	fx = BoardFx.new()
-	fx.z_index = 40
 	art.add_child(fx)
 
 func _process(dt: float) -> void:
@@ -199,7 +198,7 @@ func _add_view(id: int, at: Vector2, r: float) -> void:
 	var orb: Dictionary = config.orb
 	var v := OrbView.create(orb.material, orb.finish, int(orb.pattern_seed), orb.float, r * PX)
 	v.position = at * PX
-	art.add_child(v)
+	art.orbs.add_child(v)
 	_views[id] = v
 
 func _draw_state(alpha: float) -> void:
