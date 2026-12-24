@@ -92,7 +92,8 @@ func _lesson() -> String:
 		var id: String = app.tutorial.lesson()
 		if id != "" and _coach().visible:
 			return id
-		if app.run().state == RunState.DECISION and not app.tutorial.practice.is_unsettled() and app.tutorial.practice.has("choice"):
+		if app.run().state == RunState.DECISION and not app.tutorial.practice.is_unsettled() and app.tutorial.practice.has("choice") \
+				and not (app.tutorial.practice.on_second_floor() and app.tutorial.practice.has("newpeg")):
 			return "decide"
 		await process_frame
 	_ok(false, "no lesson in %s" % app.run().state)
@@ -102,14 +103,16 @@ func _lesson() -> String:
 func _finish_all(with: String) -> void:
 	device = with
 	var count: int = 0
+	var done: Array[String] = []
 	while count < 120:
 		count += 1
 		var id: String = await _lesson()
+		done.append(id)
 		if id == "":
 			break
 		await _see(id)
 		await _do(id)
-	_ok(app.has_overlay() and app._overlays[-1]["root"].find_child("StartReal", true, false) != null, "the tutorial can be finished by " + with)
+	_ok(app.has_overlay() and app._overlays[-1]["root"].find_child("StartReal", true, false) != null, "the tutorial can be finished by %s, after %d steps ending %s" % [with, count, done.slice(-8)])
 
 
 func _see(id: String) -> void:
@@ -151,7 +154,9 @@ func _do(id: String, want: String = "chute") -> void:
 					await _axis(JOY_AXIS_RIGHT_X, -1.0)
 					await _wait(14)
 					await _axis(JOY_AXIS_RIGHT_X, 0.0)
-				"mouse": await _mouse(_board_at(Vector2(5.0, 9.0)), MOUSE_BUTTON_MASK_LEFT, MOUSE_BUTTON_LEFT)
+				"mouse":
+					var to: Vector2 = Vector2(5.0 if float(app.board.aim()["angle"]) > -20.0 else 17.0, 9.0)
+					await _mouse(_board_at(to), MOUSE_BUTTON_MASK_LEFT, MOUSE_BUTTON_LEFT)
 		"launch", "again", "aim_at_peg":
 			await _send(id, want)
 			return
@@ -206,13 +211,14 @@ func _send(id: String, want: String) -> void:
 		var plan: Dictionary = _find_peg(want == "chute")
 		_ok(not plan.is_empty(), "an aim %s the new peg" % ("reaches" if want == "chute" else "misses"))
 		app.board.set_aim(plan)
-		_stage().paused = false
 	elif want != "chute" or not app.tutorial.practice.has("nudge"):
 		_stage().paused = true
 		var plan: Dictionary = _find("incinerated")
 		app.board.set_aim(plan["aim"])
-		_stage().paused = false
+	# The chute stands still until the launch, so the drop goes as found.
 	await _use(_top().find_child("Launch", true, false))
+	if not app.is_blocked():
+		_stage().paused = false
 	_at("dropping")
 
 
@@ -247,7 +253,7 @@ func _use(b: Control) -> void:
 	if b.focus_mode != Control.FOCUS_NONE:
 		b.grab_focus()
 	await _wait(2)
-	_ok(root.gui_get_focus_owner() == b, "'%s' takes focus" % b.name)
+	_ok(root.gui_get_focus_owner() == b, "'%s' takes focus, not %s, in %s, lesson '%s'" % [b.name, root.gui_get_focus_owner(), app.run().state, app.tutorial.lesson() if app.tutorial != null else "-"])
 	if device == "pad":
 		await _pad(JOY_BUTTON_A)
 	else:
@@ -302,7 +308,9 @@ func _fail_all() -> void:
 			_stage().paused = true
 			var plan: Dictionary = _find("chute")
 			app.board.set_aim(plan["aim"])
+			await _use(_top().find_child("Launch", true, false))
 			_stage().paused = false
+			continue
 		await _do(id)
 	_ok(said.has(Practice.MORE_DROPS + "_pad"), "running out of drops is explained")
 	app.run().floor_data()["quota"] = Practice.TARGET
@@ -336,10 +344,15 @@ func _leave_everywhere() -> void:
 		app.go("title")
 		await _press("Play")
 		var id: String = ""
-		for i: int in 120:
+		for i: int in 200:
 			id = await _lesson()
-			if id == step or id == "":
+			if id == step:
 				break
+			if id == "":
+				# Banking the last orb ends the floor without the Finish button.
+				app._end_tutorial()
+				app.open_tutorial()
+				continue
 			await _do(id)
 		_ok(id == step, "got to '%s'" % step)
 		var own: String = _own()

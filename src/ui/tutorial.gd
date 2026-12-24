@@ -257,7 +257,10 @@ func _words(id: String) -> String:
 				"left" if _wanted == Vector2.LEFT else "right", Controls.keys("nudge_left" if _wanted == Vector2.LEFT else "nudge_right", pad)]
 		"choice": return "It landed! Bank pays you %s now, and the orb rests until the next floor. Risk pays nothing now, but this orb's next drop starts at %s instead of %s." % [
 				UiKit.ac(r.decision["bank"]), UiKit.ac(r.decision["next_base"]), UiKit.ac(roundi(Formulas.base_yield(practice.cfg, Practice.ORB_VALUE)))]
-		"target": return "Each floor has a target: bank %s before your drops run out. You have %s and %d drops left." % [
+		"target":
+			if r.quota_met():
+				return "Each floor has a target to bank before your drops run out. This one is %s, and you already have %s." % [UiKit.ac(r.quota()), UiKit.ac(r.floor_banked)]
+			return "Each floor has a target: bank %s before your drops run out. You have %s and %d drops left." % [
 				UiKit.ac(r.quota()), UiKit.ac(r.floor_banked), r.drops_left]
 		"again":
 			if r.quota_met():
@@ -269,8 +272,9 @@ func _words(id: String) -> String:
 		"aim_at_peg": return "Your new peg is on the board. Point the dots at it, then launch."
 		"newpeg":
 			var peg: Dictionary = practice.cfg.section("pegs")[r.sockets[practice.new_peg()]]
-			var gain: String = "+%s" % UiKit.ac(roundi(_peg_score["flat_ac"])) if float(_peg_score["flat_ac"]) > 0.0 else "+%.2f to the multiplier" % float(_peg_score["add_mult"])
-			return "There it is: your %s just added %s to this drop." % [peg["name"], gain]
+			if float(_peg_score["flat_ac"]) > 0.0:
+				return "There it is: your %s just added %s to this drop." % [peg["name"], UiKit.ac(roundi(_peg_score["flat_ac"]))]
+			return "There it is: your %s just raised this drop's multiplier by %.2f." % [peg["name"], float(_peg_score["add_mult"])]
 		Practice.RETRY: return "The furnace got that one. In a real run the orb is gone, but practice orbs come back. Try again."
 		Practice.MORE_DROPS: return "Your drops ran out before you reached the target. That ends a real run. Here you get %d more." % Practice.DROPS
 		Practice.MORE_NUDGE: return "You reached the target. There is one more thing to try, so here are more drops."
