@@ -1,0 +1,10 @@
+.godot/
+.import/
+*.translation
+build/
+export_credentials.cfg
+.DS_Store
+*.tmp
+*.blend1
+# Design research is private and must never be committed.
+research/

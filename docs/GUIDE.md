@@ -1,0 +1,117 @@
+# Working on PliDie
+
+## Rules
+
+- This repo is meant to be public. Commit only code, data, art and sound made for the game, or whose license allows it. Record the source of any art or sound in `art/CREDITS.md` or `audio/CREDITS.md`. No design research, and no text copied from it.
+- One worktree each. Don't work in someone else's checkout: `git worktree add ../plidie-<part> -b <branch>`. Merge to `main` in small steps, with the tests passing.
+- Numbers live in `data/`, not in code.
+- Nothing in `src/sim/` may use `Vector2` maths, `sin`, `cos`, `pow`, `randf`, nodes or the clock. That keeps drops identical everywhere. Use `Det` and `Pcg32`.
+- If a change alters any trajectory, raise `BoardSim.PHYSICS_VERSION` and update the golden hashes (the test prints the new ones).
+
+## Layout
+
+| Path | What it is | Owner |
+| --- | --- | --- |
+| `data/` | All tuning: physics, orb materials, element types, floors, boards | everyone |
+| `src/sim/` | The physics and one drop's logic. No nodes | core |
+| `src/board/` | `BoardStage`: runs a drop in real time and draws it | core |
+| `src/lab/` | Drop Lab: a small scene to try the board alone | core |
+| `src/run/`, `src/ui/` | Run rules, economy, saving, menus, in-game display | rules |
+| `art/` | Sprites, shaders, Blender sources | art |
+| `audio/` | Sounds, music, the audio manager | sound |
+| `tests/`, `tools/` | Tests and command-line tools | everyone |
+
+## Run and test
+
+```sh
+tools/gd.sh tests/run_tests.gd      # all core tests; ends with an exit code
+tools/gd.sh tools/soak.gd 900       # many drops, prints extraction rates and stalls
+```
+
+`tools/gd.sh` finds Godot in /Applications. Set `GODOT` to use another path. After adding or pulling scripts, run Godot with `--headless --path . --import` once so class names are found.
+
+## Units
+
+Everything on the board is in D: 1 D is one orb diameter, or 32 px at 1080p. The field is 20 x 30 D, the origin is the top left, and y points down. Speeds are D/s, angles are degrees from straight down (positive is right), spin is rad/s (positive is clockwise). Impulses are N*s, masses kg. The simulation runs at 120 ticks a second with 4 sub-steps.
+
+## BoardStage, the part everyone connects to
+
+`BoardStage` (`src/board/board_stage.gd`) is a `Node2D`. Its origin is the board's top left corner.
+
+```gdscript
+stage.prepare(config)                       # shows the board and the loaded orb
+stage.set_aim(x, angle, speed, spin)        # shows the aim preview
+stage.launch()
+stage.nudge(BoardSim.Nudge.LEFT)            # LEFT, RIGHT, UP. False if not available
+stage.play_replay(replay, speed)            # such as stage.last_replay
+```
+
+| Signal | When |
+| --- | --- |
+| `impact(event: Dictionary)` | An orb hit something. Made for sound and sparks |
+| `board_event(event: Dictionary)` | Every event, including impacts |
+| `drop_updated(live: Dictionary)` | Each frame during a drop. For the display |
+| `drop_finished(result: Dictionary)` | Once, after every split piece has finished |
+
+### config (rules to board)
+
+Every key is optional.
+
+```gdscript
+{
+  "board": "brass_assay_frame",
+  "orb": {"id": "any", "material": "brass", "finish": "", "pattern_seed": 0, "float": 0.25},
+  "floor": {},                            # overrides one entry of data/floors.json
+  "peg_changes": {"a3": "mult_peg"},      # element id -> type in data/elements.json
+  "seed": 1,                              # decides risk peg rolls
+  "high_stakes": false                    # allows the slow-motion finish
+}
+```
+
+### impact event
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `material` | String | Orb material: `brass`, `steel`, `glass` |
+| `surface` | String | `brass`, `coin`, `bronze`, `silver`, `glass`, `bumper`, `wood`, `iron`, `lip`, `shutter` |
+| `element`, `element_type` | String | Such as `b3`, `mult_peg` |
+| `impulse` | float | N*s. About 0.5 is soft, 5 firm, 15 very hard |
+| `speed` | float | Speed into the surface, D/s, up to 60 |
+| `x`, `y` | float | Contact point in D. For stereo: `x / 20 * 2 - 1` |
+| `nx`, `ny` | float | Direction from the surface to the orb |
+| `hits` | int | Peg hits by this orb so far, for rising pitch |
+| `orb` | int | Which orb or piece, from 0 |
+| `kick` | bool | A bumper fired |
+| `tick` | int | 120 a second, from launch |
+
+Rolling contact does not send impacts.
+
+### Other events
+
+All have `type` and `tick`; most have `orb`, `x`, `y`.
+
+`launch` (speed), `score` (element, element_type, flat_ac, add_mult, comp_mult), `chucker` (the star gate, opens the tulips), `tulip_catch`, `tulip_eject`, `risk_survived`, `shatter`, `crack` (risk peg failed but the orb lived), `cleave` (pieces), `orb_hit` (other, speed), `nudge` (dir), `fuse` (state: 0 standby, 1 armed, 2 warming, 3 critical, 4 lockout, 5 overdrive), `chute` (bullseye), `bypass`, `furnace` (miss_mm), `stall_puff`, `stall_flush`, `overload_vent`, `finished`.
+
+### drop_updated (live)
+
+`fuse_left_s`, `fuse_state`, `nudges_left`, `nudge_wait_s`, `tulips_open_s`, and `pieces`: one entry per orb with `outcome` (empty while moving), `share`, `flat_ac`, `add_mult`, `comp_mult`, `chute_mult`, `peg_hits`.
+
+### drop_finished (result)
+
+`orb_id`, `outcome` (`chute`, `bypass`, `shattered`, `incinerated`, `aborted`), `flat_ac`, `add_mult`, `comp_mult`, `chute_mult`, `duration` (seconds), `peg_hits`, `miss_distance_mm` (-1 if it never reached the chute's height), `cause`, `last_element`, `share`, `orb_intact` (false if lost or split), `split`, `pieces`, `state_hash`.
+
+The board never works out a payout. One orb's yield is `(base + flat_ac) * (1 + add_mult) * comp_mult * chute_mult * share`. `add_mult` starts at 0 and `comp_mult` at 1. When `pieces` is not empty, add up the pieces that got out and ignore the top-level multipliers.
+
+## For art
+
+Sprites have their origin at the collider's centre, at 32 px per D for 1080p (render larger and scale down). Sizes come from `data/elements.json` and the board file:
+
+- Radii in D: pin 0.22, add peg 0.28, mult peg 0.30, compound peg 0.30, risk peg 0.32, gate post 0.22, small bumper 0.75, centre bumper 1.10, tulip body 0.60 (mouth opens to 3.0).
+- The chute mouth is `chute_width` between the lips (3.0, 2.6 and 2.35 D by floor, 15% narrower when critical). Lips have radius 0.22 and the sides go down 1.4 D. Make the left side, right side and shutter separate, because the width changes while it runs.
+- The furnace kills at y 28.4. It rises 1 D when critical, then keeps rising in overdrive.
+
+To use a sprite, add it to `data/skin.json`. Anything missing there is drawn as a plain shape, so art can arrive one piece at a time.
+
+## Why our own physics
+
+The Godot Rapier add-on (v0.36.2) was tested first. It runs on Godot 4.8, and its solver iterations are real sub-steps: free fall matched 4 sub-steps. But it combines the bounce of two surfaces by its own rule, not the one this game needs, it was not built to run ahead for an exact aim preview, and it adds about 110 MB of zipped binaries. The board only needs circles against circles and lines, so a small solver does it with exact control. If we ever need stacking or complex bodies, Rapier is the tested fallback.

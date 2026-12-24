@@ -1,0 +1,5 @@
+{
+  "brass": {"name": "Starter Brass", "mass": 1.06, "restitution": 0.74, "friction": 0.27, "toughness": 17.2, "magnetic": 0.65, "color": "#d8a441"},
+  "steel": {"name": "Bearing Steel", "mass": 1.00, "restitution": 0.84, "friction": 0.25, "toughness": 19.2, "magnetic": 1.25, "color": "#b9c4cf"},
+  "glass": {"name": "Assay Glass", "mass": 0.44, "restitution": 0.92, "friction": 0.18, "toughness": 6.4, "magnetic": 0.15, "color": "#9fe3e0"}
+}
