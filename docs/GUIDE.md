@@ -27,7 +27,8 @@
 tools/gd.sh tests/run_tests.gd      # all core tests; ends with an exit code
 tools/gd.sh tools/soak.gd 900 0 brass   # many drops on floor 0-2: extraction rates and stalls
 Godot --path . --script tools/lab_shot.gd -- folder   # pictures of a real drop (opens a window)
-Godot --path . src/lab/drop_lab.tscn    # Drop Lab, the board alone. The main scene is the game
+Godot --path .                          # the game, from the title screen (src/ui/app.tscn)
+Godot --path . src/lab/drop_lab.tscn    # Drop Lab, the board alone, for testing
 tools/gd.sh tests/run_rules_tests.gd [name]   # run rules, saving, and every workshop item on the real board
 tools/ui_playthrough.sh 1280x800        # every screen on a stand-in board (tests/support/, never in the game)
 tools/ui_playthrough.sh 1280x800 real   # complete runs on the real board. Pictures go to build/shots
