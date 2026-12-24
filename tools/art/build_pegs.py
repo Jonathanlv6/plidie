@@ -24,6 +24,17 @@ def pin(lit):
           'gold' if lit else 'brass_dim')
 
 
+def stud(lit):
+    """Empty peg socket. Flush with the board and dull, so it never reads as something to bounce off."""
+    c = 64
+    ring(ngon(c, .25), ngon(c, .15), 0, .025, 'bronze', .01)
+    lathe([(.155, .004), (.001, .004)], 'black')
+    ring(ngon(c, .115), ngon(c, .095), 0, .012, 'steel', 0)   # thread, deep in the hole
+    for i in range(4):
+        a = math.radians(45 + 90 * i)
+        lathe([(.018, .02), (.018, .03), (.001, .03)], 'black', at=(.20 * math.cos(a), .20 * math.sin(a), 0), seg=16)
+
+
 def add(lit):
     r = 0.28; h = base(r, 'brass')
     lathe([(r * .74, h - .02), (r * .74, h + .035), (r * .68, h + .05), (0.001, h + .05)], 'ivory_lit' if lit else 'ivory')
@@ -152,6 +163,7 @@ def tulip_petal(lit):
 
 # name: (builder, sprite width, sprite height, has a lit version)
 SPRITES = {
+    'stud': (stud, 1, 1, 0),
     'pin': (pin, 1.25, 1.25, 1), 'add': (add, 1.25, 1.25, 1), 'mult': (mult, 1.25, 1.25, 1), 'compound': (compound, 1.25, 1.25, 1),
     'chain': (chain, 1.25, 1.25, 1), 'refresh': (refresh, 1.25, 1.25, 1), 'bell': (bell, 1.5, 1.5, 1),
     'mirror': (mirror, 1.25, 1.25, 1), 'risk': (risk, 1.25, 1.25, 1), 'magnet': (magnet, 1.25, 1.25, 1),

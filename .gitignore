@@ -10,3 +10,6 @@ export_credentials.cfg
 research/
 __pycache__/
 *.pyc
+
+# Python
+.venv/

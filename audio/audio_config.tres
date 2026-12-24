@@ -1,0 +1,172 @@
+[gd_resource type="Resource" script_class="AudioConfig" format=3]
+
+[ext_resource type="Script" path="res://audio/audio_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bus_db = {
+"Music": -3.0,
+"SFX": 0.0,
+"Chimes": -1.0,
+"Ambience": -2.0,
+"UI": -2.0,
+"Focus": 0.0
+}
+limiter_ceiling_db = -2.0
+pan_width = 0.7
+board_width = 20.0
+impulse_min = 0.3
+impulse_max = 15.0
+quiet_db = -20.0
+strength_steps = PackedFloat32Array(2.5, 7.0)
+strength_loudness = {
+"soft": -27.0,
+"medium": -22.0,
+"hard": -17.0
+}
+body_pitch_random = 0.04
+body_db = -1.0
+surface_db = 0.0
+body_voices = 14
+surface_voices = 14
+retrigger_ms = 45
+bodies = {
+"brass": "brass",
+"steel": "steel",
+"glass": "glass",
+"ceramic": "ceramic",
+"stone": "stone"
+}
+surfaces = {
+"brass": "brass_pin",
+"coin": "coin",
+"bronze": "bronze",
+"silver": "chrome_mult",
+"glass": "risk_peg",
+"bumper": "solenoid_bumper",
+"wood": "wall",
+"iron": "iron",
+"lip": "chute_lip",
+"shutter": "shutter",
+"magnet": "magnet_peg",
+"rubber": "rubber_dampener",
+"orb": "orb_orb"
+}
+chime_elements = PackedStringArray("pin", "add_peg", "mult_peg", "compound_peg", "risk_peg")
+hazard_elements = PackedStringArray("bumper", "small_bumper")
+chime_count = 14
+chime_voices = 10
+chime_overflow_db = -8.0
+milestones = {
+25: "milestone_x25",
+50: "milestone_x50"
+}
+sounds = {
+"hazard_tritone": {"file": "chimes/hazard_tritone", "db": -3.0},
+"risk_survive": {"file": "chimes/risk_survive_chord", "bus": "Chimes"},
+"milestone_x25": {"file": "chimes/milestone_x25", "bus": "Chimes"},
+"milestone_x50": {"file": "chimes/milestone_x50", "bus": "Chimes"},
+"milestone_fever": {"file": "chimes/milestone_fever", "bus": "Chimes"},
+"charge": {"file": "launcher/charge_loop", "loop": true},
+"release": {"file": "launcher/release"},
+"nudge": {"file": "launcher/nudge", "n": 3},
+"hopper": {"file": "bank/1_hopper_clunk"},
+"lever": {"file": "bank/2_lever_clack"},
+"kaching_1": {"file": "bank/3_kaching_tier1"},
+"kaching_2": {"file": "bank/3_kaching_tier2"},
+"kaching_3": {"file": "bank/3_kaching_tier3"},
+"kaching_4": {"file": "bank/3_kaching_tier4"},
+"split_flap": {"file": "bank/4_split_flap"},
+"receipt": {"file": "bank/5_receipt_stamp"},
+"coins": {"file": "bank/coin_rattle"},
+"furnace_idle": {"file": "furnace/idle_loop", "loop": true, "bus": "Ambience"},
+"furnace_draft": {"file": "furnace/draft_loop", "loop": true, "bus": "Ambience"},
+"chains": {"file": "furnace/damper_chains"},
+"klaxon": {"file": "furnace/klaxon_ding", "db": -3.0},
+"whoosh": {"file": "furnace/incinerate_whoosh"},
+"grate": {"file": "furnace/grate_clang"},
+"split": {"file": "orb/split", "n": 3},
+"shatter": {"file": "orb/shatter", "n": 3},
+"shard": {"file": "orb/shard_ping", "n": 3},
+"heartbeat": {"file": "nearmiss/heartbeat", "bus": "Focus"},
+"scrape": {"file": "nearmiss/wire_scrape", "bus": "Focus"},
+"inhale": {"file": "nearmiss/draft_inhale", "bus": "Focus"},
+"reveal": {"file": "result/perfect_reveal"},
+"floor_cleared": {"file": "result/floor_cleared"},
+"run_won": {"file": "result/run_won"},
+"run_lost": {"file": "result/run_lost"},
+"chucker": {"file": "board/chucker_bell"},
+"tulip_catch": {"file": "board/tulip_catch"},
+"tulip_eject": {"file": "board/tulip_eject"},
+"air_puff": {"file": "board/air_puff"},
+"glass_creak": {"file": "impacts/surface/risk_peg", "n": 5},
+"ui_move": {"file": "ui/move", "bus": "UI"},
+"ui_confirm": {"file": "ui/confirm", "bus": "UI"},
+"ui_back": {"file": "ui/back", "bus": "UI"},
+"ui_buy": {"file": "ui/buy", "bus": "UI"},
+"ui_error": {"file": "ui/error", "bus": "UI"},
+"calm_klaxon": {"file": "calm/klaxon_calm"},
+"calm_shatter": {"file": "calm/shatter_calm", "n": 3},
+"calm_grate": {"file": "calm/grate_clang_calm"}
+}
+game_events = {
+"launch": "release",
+"nudge": "nudge",
+"cleave": "split",
+"shatter": "@loss_shatter",
+"furnace": "@loss_furnace",
+"risk_survived": "risk_survive",
+"crack": "glass_creak",
+"chucker": "chucker",
+"tulip_catch": "tulip_catch",
+"tulip_eject": "tulip_eject",
+"fuse_extended": "lever",
+"nudges_added": "air_puff",
+"shatter_absorbed": "@absorbed",
+"aborted": "tulip_eject",
+"chute": "hopper",
+"bypass": "hopper",
+"stall_puff": "air_puff",
+"stall_flush": "air_puff",
+"overload_vent": "air_puff"
+}
+calm = {
+"klaxon": "calm_klaxon",
+"shatter": "calm_shatter",
+"grate": "calm_grate"
+}
+sequences = {
+"bank": [[0.0, "lever"], [0.16, "kaching_{tier}"], [0.44, "split_flap"], [0.84, "receipt"]],
+"absorbed": [[0.0, "glass_creak"], [0.08, "lever"]],
+"reveal": [[0.25, "reveal"]],
+"loss_shatter": [[0.0, "shatter"], [0.55, "shard"]],
+"loss_furnace": [[0.0, "whoosh"], [0.85, "grate"]]
+}
+after_bank = PackedStringArray("floor_cleared", "run_won", "run_lost")
+payout_tiers = PackedInt32Array(200, 600, 1500)
+coin_rattle_tier = 3
+fuse_levels = {
+0: {"heat": 0.0, "draft": 0.0, "klaxon": 0.0},
+1: {"heat": 0.0, "draft": 0.0, "klaxon": 0.0},
+2: {"heat": 0.5, "draft": 0.4, "klaxon": 0.0, "enter": "chains"},
+3: {"heat": 1.0, "draft": 0.8, "klaxon": 1.0},
+4: {"heat": 1.0, "draft": 1.0, "klaxon": 2.0},
+5: {"heat": 1.0, "draft": 1.0, "klaxon": 2.0}
+}
+stem_db = {
+"aiming": 0.0,
+"flight": 0.0,
+"heat": 0.0
+}
+stem_fade = 0.6
+track_fade = 1.8
+slowmo_lowpass_hz = 650.0
+slowmo_duck_db = {
+"Music": -16.0,
+"Ambience": -14.0,
+"SFX": -18.0,
+"Chimes": -18.0
+}
+slowmo_fade = 0.06
+slowmo_max_s = 1.1
+slowmo_sounds = PackedStringArray("heartbeat", "scrape", "inhale")
