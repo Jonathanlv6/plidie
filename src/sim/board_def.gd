@@ -29,6 +29,7 @@ var grid_w := 20
 var grid_h := 30
 
 ## peg_changes maps an element id to a new type, such as {"a3": "mult_peg"}.
+## "" removes a peg. The ids of open studs work too, and start empty.
 static func build(board_id: String, peg_changes := {}, risk_count := 0) -> BoardDef:
 	var d := BoardDef.new()
 	d._build(GameData.board(board_id), peg_changes, risk_count)
@@ -46,8 +47,11 @@ func _build(data: Dictionary, peg_changes: Dictionary, risk_count: int) -> void:
 		if e.id in risk:
 			type = "risk_peg"
 		if peg_changes.has(e.id):
-			type = peg_changes[e.id]
+			type = peg_changes[e.id] if peg_changes[e.id] != "" else "empty"
 		_add(e.id, type, types[type], e)
+	for e: Dictionary in data.get("studs", []):
+		var type: String = peg_changes.get(e.id, "")
+		_add(e.id, type if type != "" else "empty", types[type if type != "" else "empty"], e)
 	wall_index = _add("wall", "wall", types.wall, {})
 	lip_index = _add("chute_lip", "chute_lip", types.chute_lip, {})
 	shutter_index = _add("shutter", "shutter", types.shutter, {})

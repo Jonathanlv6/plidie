@@ -46,7 +46,10 @@ stage.prepare(config)                       # shows the board and the loaded orb
 stage.set_aim(x, angle, speed, spin)        # shows the aim preview
 stage.launch()
 stage.nudge(BoardSim.Nudge.LEFT)            # LEFT, RIGHT, UP. False if not available
+stage.command("fuse", 3.5)                  # items: "fuse" seconds, "nudges" count, "abort"
 stage.play_replay(replay, speed)            # such as stage.last_replay
+stage.paused = true
+stage.cancel()                              # leave the drop with no result
 ```
 
 | Signal | When |
@@ -68,7 +71,11 @@ Every key is optional.
   "board": "brass_assay_frame",
   "orb": {"id": "any", "material": "brass", "finish": "", "pattern_seed": 0, "float": 0.25},
   "floor": {},                            # overrides one entry of data/floors.json
-  "peg_changes": {"a3": "mult_peg"},      # element id -> type in data/elements.json
+  "peg_changes": {"a3": "mult_peg"},      # element id -> type in data/elements.json. "" removes it.
+                                          # Studs (s1 to s4, "studs" in the board file) start empty
+  "risk_bonus": 0.0,                      # added to every risk peg's multiplier
+  "absorb_shatters": 0,                   # how many failed risk pegs the orb survives
+  "preview_bounces": 1,
   "seed": 1,                              # decides risk peg rolls
   "high_stakes": false                    # allows the slow-motion finish
 }
@@ -96,7 +103,7 @@ Rolling contact does not send impacts.
 
 All have `type` and `tick`; most have `orb`, `x`, `y`.
 
-`launch` (speed), `score` (element, element_type, flat_ac, add_mult, comp_mult), `chucker` (the star gate, opens the tulips), `tulip_catch`, `tulip_eject`, `risk_survived`, `shatter`, `crack` (risk peg failed but the orb lived), `cleave` (pieces), `orb_hit` (other, speed), `nudge` (dir), `fuse` (state: 0 standby, 1 armed, 2 warming, 3 critical, 4 lockout, 5 overdrive), `chute` (bullseye), `bypass`, `furnace` (miss_mm), `stall_puff`, `stall_flush`, `overload_vent`, `finished`. The stage also sends `slowmo` (on) through `board_event`.
+`launch` (speed), `score` (element, element_type, flat_ac, add_mult, comp_mult), `chucker` (the star gate, opens the tulips), `tulip_catch`, `tulip_eject`, `risk_survived`, `shatter`, `crack` (risk peg failed but the orb lived), `cleave` (pieces), `orb_hit` (other, speed), `nudge` (dir), `fuse` (state: 0 standby, 1 armed, 2 warming, 3 critical, 4 lockout, 5 overdrive), `chute` (bullseye), `bypass`, `furnace` (miss_mm), `stall_puff`, `stall_flush`, `overload_vent`, `fuse_extended` (seconds), `nudges_added` (count), `shatter_absorbed`, `aborted`, `finished`. The stage also sends `slowmo` (on) through `board_event`.
 
 ### drop_updated (live)
 
@@ -104,7 +111,7 @@ All have `type` and `tick`; most have `orb`, `x`, `y`.
 
 ### drop_finished (result)
 
-`orb_id`, `outcome` (`chute`, `bypass`, `shattered`, `incinerated`, `aborted`), `flat_ac`, `add_mult`, `comp_mult`, `chute_mult`, `duration` (seconds), `peg_hits`, `miss_distance_mm` (-1 if it never reached the chute's height), `cause`, `last_element`, `share`, `orb_intact` (false if lost or split), `split`, `pieces`, `state_hash`.
+`orb_id`, `outcome` (`chute`, `bypass`, `shattered`, `incinerated`, `aborted`), `flat_ac`, `add_mult`, `comp_mult`, `chute_mult`, `duration` (seconds), `peg_hits`, `risk_pegs_survived`, `miss_distance_mm` (-1 if it never reached the chute's height), `cause`, `last_element`, `share`, `orb_intact` (false if lost or split, true if aborted), `split`, `pieces`, `state_hash`.
 
 The board never works out a payout. One orb's yield is `(base + flat_ac) * (1 + add_mult) * comp_mult * chute_mult * share`. `add_mult` starts at 0 and `comp_mult` at 1. When `pieces` is not empty, add up the pieces that got out and ignore the top-level multipliers.
 

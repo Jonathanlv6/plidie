@@ -24,7 +24,7 @@ func drop(cfg := {}, x := 9.0, a := 12.0, s := 14.0, w := 5.0, nudges := {}) -> 
 	return sim
 
 func _init() -> void:
-	for t: Callable in [maths, geometry, free_fall, bounce_rule, spin_curve, tunnelling, determinism, golden, replays, forks, preview, fuse, nudges, worn_orbs, risk, results, stalls, stage]:
+	for t: Callable in [maths, geometry, free_fall, bounce_rule, spin_curve, tunnelling, determinism, golden, replays, forks, preview, fuse, nudges, worn_orbs, risk, items, results, stalls, stage]:
 		var before := fails
 		t.call()
 		print("%s  %s" % ["ok  " if fails == before else "BAD ", t.get_method()])
@@ -162,7 +162,7 @@ func fuse() -> void:
 	ok(seen.size() >= 5 and seen.has(BoardSim.Fuse.OVERDRIVE), "all fuse states, got %s" % seen)
 	ok(s.finished and s.result().outcome == "incinerated", "the furnace always ends the drop")
 	var e := BoardSim.new()
-	e.extend_fuse(3.0); e.extend_fuse(3.0)
+	e._extend_fuse(3.0); e._extend_fuse(3.0)
 	ok(e.fuse_extended == 540, "extensions stop at 4.5 s")
 
 func nudges() -> void:
@@ -196,6 +196,40 @@ func worn_orbs() -> void:
 func risk() -> void:
 	ok(absf(BoardSim.new({"orb": {"material": "brass", "float": 0.5}}).risk_chance() - 0.15 * 12.5 / 17.2) < 1e-6, "risk chance")
 	ok(BoardSim.new({"orb": {"material": "glass"}}).risk_chance() > BoardSim.new({"orb": {"material": "steel"}}).risk_chance(), "glass is riskier")
+
+func items() -> void:
+	var base := BoardSim.new({"floor": {"risk_pegs": 0}})
+	var gone := BoardSim.new({"floor": {"risk_pegs": 0}, "peg_changes": {"a4": "", "s1": "mult_peg", "s2": "pin"}})
+	ok(gone.def.cr.size() == base.def.cr.size() + 1, "one peg removed, two added")
+	ok(gone.def.index == base.def.index, "ids keep their places")
+	for type in ["pin", "add_peg", "mult_peg", "compound_peg", "risk_peg"]:
+		var full := {}
+		for st: Dictionary in base.def.raw.studs: full[st.id] = type
+		ok(BoardLinter.check(BoardDef.build("brass_assay_frame", full)).is_empty(), "%s fits every stud" % type)
+	# A risk peg that always fails: absorbed once, then fatal.
+	for absorb: int in [1, 0]:
+		var s := BoardSim.new({"peg_changes": {"a4": "risk_peg"}, "absorb_shatters": absorb, "risk_bonus": 0.25})
+		s.launch(10.0, 0.0, 5.0)
+		var e: Dictionary = s.def.elements[s.def.index.a4].duplicate()
+		e.risk = 1000.0
+		s.T = s.T.duplicate(); s.T.risk_max = 1.0
+		s._peg_effect(s.orbs[0], s.def.index.a4, e)
+		ok((s.orbs[0].outcome == "") == (absorb == 1), "absorb %d" % absorb)
+		if absorb: ok(s.orbs[0].comp_mult == 2.25, "risk bonus pays")
+	# Commands work mid-drop, and replay exactly.
+	var s := BoardSim.new({"seed": 6}); s.launch(8.0, 4.0, 14.0)
+	while not s.finished:
+		if s.tick == 100: s.command("fuse", 3.5)
+		if s.tick == 110: s.command("nudges", 2)
+		if s.tick == 120: s.nudge(BoardSim.Nudge.LEFT)
+		s.step()
+	ok(s.fuse_extended == 420 and s.nudges_left == 3, "fuse and nudges added")
+	ok(SimTools.verify(JSON.parse_string(JSON.stringify(SimTools.make_replay(s), "", true, true))), "commands replay")
+	var a := BoardSim.new(); a.launch(8.0, 4.0, 14.0)
+	for i in 50: a.step()
+	a.command("abort"); a.step()
+	ok(a.finished and a.result().outcome == "aborted" and a.result().orb_intact, "abort brings the orb home")
+	ok(SimTools.preview({}, 8.0, 4.0, 14.0, 0.0, 2).size() > SimTools.preview({}, 8.0, 4.0, 14.0, 0.0).size(), "longer preview")
 
 func results() -> void:
 	var r := drop().result()
