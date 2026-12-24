@@ -57,8 +57,6 @@ func _winning_run() -> void:
 	# Two spare orbs, so that three floors can be played.
 	for i: int in 2:
 		app.session.profile.vault.append(OwnedOrb.mint(app.cfg, 3, 500 + i))
-	# The search for good aims does not always reach the last target.
-	app.cfg.floors()[2]["quota"] = 1000
 	await _start(5)
 	await _look("choose_orb")
 	await _check_aiming()
@@ -136,6 +134,8 @@ func _workshop(floor_number: int) -> void:
 
 
 func _losing_run() -> void:
+	# One landing would do otherwise.
+	app.cfg.floors()[0]["quota"] = 5000
 	await _start(3)
 	# The run's seed decides the risk pegs, so look for a drop that shatters.
 	var tries: int = 0
@@ -181,7 +181,9 @@ func _losing_run() -> void:
 	# A crash during a drop: the save already holds the launch.
 	await _start(3)
 	await _launch({"x": 9.0, "angle": 0.0, "speed": 8.0, "spin": 0.0})
-	await _seconds(1.0)
+	# Soon, because one drop in a hundred is over within a second.
+	await _seconds(0.4)
+	_ok(app.run().state == RunState.DROPPING, "the orb is still falling")
 	app.queue_free()
 	await _wait(4)
 	await _open()

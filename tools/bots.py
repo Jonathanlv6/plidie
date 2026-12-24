@@ -19,6 +19,8 @@ def fingerprint():
     h = hashlib.sha1()
     for pattern in ("data/*.json", "data/boards/*.json", "src/sim/*.gd", "src/run/*.gd", "src/run/drop/*.gd", "tools/bots.gd"):
         for f in sorted(glob.glob(os.path.join(ROOT, pattern))):
+            if f.endswith("/practice.gd"):  # the tutorial, which bots never play
+                continue
             h.update(open(f, "rb").read())
     return h.hexdigest()[:10]
 

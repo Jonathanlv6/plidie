@@ -6,8 +6,8 @@ extends RefCounted
 
 const RUN_SEED: int = 20261224
 const ORBS: int = 3
-const ORB_VALUE: int = 100
-const TARGET: int = 90
+const ORB_VALUE: int = 40
+const TARGET: int = 30
 const DROPS: int = 4
 const PEGS: Array[String] = ["add_peg", "mult_peg"]
 ## The top row, which nearly every orb passes.

@@ -28,13 +28,14 @@ func test_lost_orbs_come_back() -> void:
 
 func test_a_missed_target_goes_on() -> void:
 	var p: Practice = practice()
+	p.run.terms["targets"][0] = 100
 	p.teach("nudge")
 	for i: int in 3:
 		drop(p, "chute")
 		p.run.bank()
 		p.settle()
 	eq([p.run.state, p.run.drops_left, p.notice], [RunState.CHOOSE_ORB, Practice.DROPS, Practice.MORE_DROPS], "more drops")
-	eq([p.run.floor_banked, p.run.ledger, p.run.total_fined], [75, 75, 0], "what was banked stays")
+	eq([p.run.floor_banked, p.run.ledger, p.run.total_fined], [30, 30, 0], "what was banked stays")
 
 
 func test_workshop_leads_to_the_second_floor() -> void:
