@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "run": {
+    "floors": [
+      {"name": "Intake", "quota": 250, "drops": 3},
+      {"name": "Assay", "quota": 650, "drops": 3},
+      {"name": "Press", "quota": 1600, "drops": 3}
+    ],
+    "hopper_min": 3,
+    "hopper_max": 5,
+    "nudges": 2,
+    "miss_fine": 0.25
+  },
+  "yield": {"base_share": 0.25, "par": 250, "par_cap": 3.0, "cabinet_mult": 1.0, "audit_tax": 0.0, "bypass_mult": 0.25},
+  "risk": {"keep": 0.5, "streak": 1.25},
+  "split": {"max_pieces": 6, "max_total_share": 1.3225},
+  "salvage": {
+    "base": 8.0, "exponent": 0.55, "cabinet": 1.0,
+    "cause": {"shatter": 1.0, "furnace": 0.8, "abandoned": 0.8, "confiscated": 0.8}
+  },
+  "heat_tax": {"soft_cap": 2500, "bands": [[1.0, 0.0], [2.5, 0.15], [5.0, 0.3], [-1, 0.45]]},
+  "hub": {
+    "loaner_target": 3, "loaner_below_credits": 100, "loaner_material": "brass", "loaner_float": 0.5,
+    "sample_price": 60,
+    "starter_materials": ["brass", "steel", "glass"]
+  },
+  "materials": {
+    "brass": {"name": "Brass", "base": 40, "weight": 40},
+    "steel": {"name": "Carbon Steel", "base": 55, "weight": 30},
+    "glass": {"name": "Borosilicate Glass", "base": 50, "weight": 30}
+  },
+  "finishes": {
+    "mill_scale": {"name": "Mill-Scale Raw", "suits": ["brass", "steel", "glass"], "mult": 1.0, "float_min": 0.0, "float_max": 1.0, "weight": 24.0},
+    "thermal_burn": {"name": "Thermal Burn", "suits": ["steel"], "mult": 1.2, "float_min": 0.0, "float_max": 0.9, "weight": 15.0},
+    "damascus": {"name": "Damascus Acid-Etch", "suits": ["steel"], "mult": 1.7, "float_min": 0.0, "float_max": 0.85, "weight": 7.5},
+    "case_hardened": {"name": "Case Hardened", "suits": ["brass", "steel"], "mult": 2.4, "float_min": 0.0, "float_max": 1.0, "weight": 4.8},
+    "anodized_fade": {"name": "Anodized Fade", "suits": ["brass", "steel"], "mult": 2.6, "float_min": 0.0, "float_max": 0.12, "weight": 4.0},
+    "marble_swirl": {"name": "Marble Swirl", "suits": ["brass", "steel", "glass"], "mult": 2.75, "float_min": 0.0, "float_max": 0.15, "weight": 3.5}
+  },
+  "old_finish_ids": {"fade": "anodized_fade", "marble": "marble_swirl"},
+  "float_brackets": [
+    [0.0, 0.0001, 0.015], [0.0001, 0.001, 0.135], [0.001, 0.01, 1.35], [0.01, 0.07, 13.5], [0.07, 0.15, 31.0],
+    [0.15, 0.38, 30.0], [0.38, 0.65, 15.5], [0.65, 0.99, 8.0], [0.99, 1.0, 0.5]
+  ],
+  "board": {
+    "sockets": {
+      "a1": "pin", "a2": "pin", "a3": "pin", "a4": "pin", "a5": "pin", "a6": "pin",
+      "b1": "pin", "b2": "pin", "b3": "mult_peg", "b4": "mult_peg", "b5": "pin", "b6": "pin",
+      "u1": "", "u2": "", "u3": "", "u4": ""
+    }
+  },
+  "pegs": {
+    "pin": {"name": "Brass Pin", "needs": [], "weight": 0},
+    "add_peg": {"name": "Assay Coin Peg", "needs": ["peg_swap"], "weight": 10},
+    "mult_peg": {"name": "Additive Coil", "needs": ["peg_swap"], "weight": 10},
+    "compound_peg": {"name": "Compound Peg", "needs": ["peg_swap"], "weight": 8},
+    "risk_peg": {"name": "Crucible Risk-Peg", "needs": ["peg_swap"], "weight": 6}
+  },
+  "relics": {
+    "double_ledger": {"name": "Double-Ledger Stamp", "text": "Risked orbs keep 70% of their bonus instead of 50%, with one extra nudge.", "cost": 390, "needs": [], "risk_keep": 0.7, "risk_nudges": 1},
+    "salvage_dynamo": {"name": "Salvage Dynamo", "text": "Each orb lost gives later drops on this floor +1.0 to their starting multiplier.", "cost": 450, "needs": [], "loss_start_mult": 1.0},
+    "vernier": {"name": "Vernier Brass Caliper", "text": "Aim preview shows a second bounce. The first peg hit gives +0.50 multiplier.", "cost": 240, "needs": ["preview_bounces"], "preview_bounces": 2, "first_hit_add": 0.5},
+    "mirror_lens": {"name": "Cracked Mirror Lens", "text": "Each Risk-Peg survived raises all Risk-Pegs by +0.25 from the next drop.", "cost": 480, "needs": ["risk_bonus"], "risk_bonus": 0.25}
+  },
+  "consumables": {
+    "cryo": {"name": "Cryo-Freeze Cartridge", "text": "During a drop: stops the fuse for 3.5 s.", "cost": 110, "timing": "drop", "needs": ["fuse_extend"], "fuse_s": 3.5},
+    "overcharge": {"name": "Overcharge Capacitor", "text": "During a drop: +2 nudges.", "cost": 130, "timing": "drop", "needs": ["nudge_refill"], "nudges": 2},
+    "tether": {"name": "Extraction Tether", "text": "During a drop: pulls the orb out safely. The drop pays 0 AC.", "cost": 220, "timing": "drop", "needs": ["tether"]},
+    "foam": {"name": "Shatter-Foam Coat", "text": "Before launch: absorbs the first shatter on the next drop.", "cost": 160, "timing": "launch", "needs": ["absorb_shatter"], "absorb": 1}
+  },
+  "workshop": {
+    "draft_size": 3, "peg_slots": 3, "relic_slots": 2, "consumable_slots": 2, "relic_max": 5, "consumable_max": 3,
+    "swap_cost": 120, "swap_step": 40, "add_cost": 160, "add_step": 50, "remove_cost": 90, "remove_step": 45,
+    "reroll_cost": 50, "reroll_step": 35
+  }
+}

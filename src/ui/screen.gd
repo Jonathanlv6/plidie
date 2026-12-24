@@ -1,0 +1,75 @@
+class_name Screen
+extends MarginContainer
+## Base for every full screen. Subclasses fill `build`.
+
+var app: App
+## Name of the button that gets focus first.
+var first_focus: String = ""
+
+
+func setup(owner_app: App) -> Screen:
+	app = owner_app
+	theme = UiKit.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right"]:
+		add_theme_constant_override("margin_" + side, 72)
+	for side: String in ["top", "bottom"]:
+		add_theme_constant_override("margin_" + side, 44)
+	build()
+	return self
+
+
+func build() -> void:
+	pass
+
+
+## Title on the left, something small on the right.
+func header(parent: Node, title: String, note: String = "") -> void:
+	var h: HBoxContainer = UiKit.row()
+	h.add_child(UiKit.heading(title))
+	h.add_child(UiKit.spacer())
+	if note != "":
+		var n: Label = UiKit.number(note, 30)
+		n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		n.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		h.add_child(n)
+	h.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	parent.add_child(h)
+
+
+static func orb_title(cfg: RulesConfig, o: Dictionary) -> String:
+	return cfg.section("materials")[o["material"]]["name"] + (" (loaner)" if o["loaner"] else "")
+
+
+static func orb_detail(cfg: RulesConfig, o: Dictionary) -> String:
+	var special: String = OrbIcon.pattern_name(o)
+	return "%s%s\nPattern #%03d   Float %.4f" % [cfg.section("finishes")[o["finish"]]["name"], ": " + special if special != "" else "", o["pattern_seed"], o["float"]]
+
+
+## Icon, name, details and value side by side.
+func orb_row(o: Dictionary, icon: int = 92) -> HBoxContainer:
+	var h: HBoxContainer = UiKit.row(16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(OrbIcon.make(o, icon))
+	var v: VBoxContainer = UiKit.column(2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UiKit.label(orb_title(app.cfg, o), 25, UiKit.GOLD))
+	v.add_child(UiKit.label(orb_detail(app.cfg, o), 21, UiKit.MUTED))
+	v.add_child(UiKit.number("Worth " + UiKit.ac(o["value"]), 22, UiKit.IVORY))
+	h.add_child(v)
+	return h
+
+
+## A button that holds an orb row.
+func orb_button(o: Dictionary, id: String, action: Callable, note: String = "", block: bool = false) -> Button:
+	var b: Button = UiKit.button("", action, id, "blocked" if block else "")
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v: VBoxContainer = UiKit.column(2)
+	v.add_child(orb_row(o))
+	if note != "":
+		v.add_child(UiKit.label(note, 21, UiKit.MUTED if block else UiKit.AMBER))
+	if block:
+		v.modulate.a = 0.6
+	UiKit.fill_button(b, v)
+	return b
