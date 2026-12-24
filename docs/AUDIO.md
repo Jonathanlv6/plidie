@@ -1,0 +1,32 @@
+# Audio guide
+
+Nobody has listened to this audio yet. It has been measured, not judged by ear.
+
+- Levels and mappings: `audio/audio_config.tres`. Change numbers there, not in code.
+- Player: `audio/audio_manager.gd`, the autoload `Audio`. It only listens. It cannot change physics, timing or the simulation's random numbers.
+- Scripts that make the sounds: `tools/audio/`. Files and their origin: `audio/CREDITS.md`.
+- Check: `tools/audio_test.sh`
+
+## Using it
+
+| When | Call |
+|---|---|
+| Board added to the scene | Nothing. `Audio` finds any node with the `impact` and `board_event` signals and connects itself |
+| Entering the hub or a cabinet | `Audio.set_track("hub")` or `Audio.set_track("game")` |
+| Pulling the launcher, 0 to 1 | `Audio.set_charge(amount)` |
+| Payout banked | `Audio.bank(credits, x)` |
+| Slow motion starts, ends | `Audio.start_slowmo()`, `Audio.end_slowmo()` |
+| Perfect-condition reveal | `Audio.play_sequence("reveal")` |
+| Results and menus | `Audio.play("floor_cleared")`, `"run_won"`, `"run_lost"`, `"ui_move"`, `"ui_confirm"`, `"ui_back"`, `"ui_buy"`, `"ui_error"` |
+| Settings | `Audio.set_volume("Music", 0.8)`, `Audio.calm_mode = true` |
+
+The `chute` board event makes no sound by itself, because the bells depend on the payout. Call `Audio.bank()` for it.
+
+## Rules the mix follows
+
+- An impact is two sounds: the orb's body (random pitch, plus or minus 4%) and the surface (never repitched).
+- Chimes are exactly tuned and never repitched. The note comes from the orb's `hits`. Hit 14 and later hold D6.
+- At most 10 chimes sound at once. Extra hits play quieter bodies instead.
+- The gameplay layers centre on D and avoid F and F#, because the chimes use both.
+- The three gameplay layers must stay exactly the same length: 3,072,000 samples at 48 kHz (24 bars at 90 BPM). Beat 1 is 25 ms in.
+- Slow motion lasts at most 1.1 real seconds, even if nobody ends it.
