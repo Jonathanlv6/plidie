@@ -63,6 +63,7 @@ static func _config() -> RulesConfig:
 	var floors: Array = c.floors()
 	floors.resize(2)
 	c.section("run")["top_up"] = 0
+	c.section("run")["refill"] = false
 	for f: Dictionary in floors:
 		f["name"] = "Practice"
 		f["quota"] = TARGET

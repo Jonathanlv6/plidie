@@ -531,7 +531,11 @@ func open_pause() -> void:
 
 func _top_up_text() -> String:
 	var up_to: int = int(run().terms["top_up"]) if run() != null else cfg.whole("run", "top_up")
-	return " Free brass orbs fill you up to %d on each floor. They are worth little and never come home." % up_to if up_to > 0 else ""
+	var refill: bool = run().terms["refill"] if run() != null else cfg.section("run")["refill"] == true
+	if up_to == 0:
+		return ""
+	return " Free brass orbs %s. They are worth little and never come home." % (
+			"take the place of lost and banked ones, so you always have %d to drop" % up_to if refill else "fill you up to %d on each floor" % up_to)
 
 
 func open_help() -> void:

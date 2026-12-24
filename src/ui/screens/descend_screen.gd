@@ -11,7 +11,7 @@ func build() -> void:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(v)
 	v.add_child(UiKit.heading("Leave or go deeper?", 64))
-	hint(v, "descend", "Leaving ends the run and takes your credits and orbs home. Going deeper earns more, but the next target is higher.")
+	hint(v, "descend", "Leaving ends the run and takes your credits and your own orbs home. Going deeper earns more, but the next target is higher.")
 	if tax > 0:
 		hint(v, "heat_tax", "Heat tax is a share taken from a big haul when you leave. The first %s are free of it." % UiKit.ac(app.cfg.whole("heat_tax", "soft_cap")))
 	var h: HBoxContainer = UiKit.row(32)
@@ -21,7 +21,7 @@ func build() -> void:
 	a.add_child(UiKit.number(UiKit.ac(r.ledger - tax), 48, UiKit.GREEN))
 	a.add_child(UiKit.fact("Credits this run", UiKit.ac(r.ledger)))
 	a.add_child(UiKit.fact("Heat tax", UiKit.ac(-tax)))
-	a.add_child(UiKit.fact("Orbs going home", str(r.hopper.size())))
+	a.add_child(UiKit.fact("Own orbs going home", str(r.own_orbs(r.hopper))))
 	a.add_child(UiKit.label("The run ends here as a success.", 24, UiKit.IVORY, true))
 	if not r.carried.is_empty():
 		a.add_child(UiKit.label("%d of your orbs carry risked value. The orbs come home, but that value is given up." % r.carried.size(), 24, UiKit.RED, true))

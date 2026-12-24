@@ -35,6 +35,7 @@ func _play_many(label: String) -> Dictionary:
 		for i: int in take:
 			orbs.append(pool.pop_at(r.randi_range(0, pool.size() - 1)))
 			p.vault.erase(orbs[-1])
+		var own: int = orbs.filter(func(o: OwnedOrb) -> bool: return not o.loaner).size()
 		p.runs_started += 1
 		var run: RunState = RunState.create(cfg, p.next_run_seed(), BoardAdapter.ALL_CAPABILITIES)
 		run.commit_hopper(orbs)
@@ -42,7 +43,7 @@ func _play_many(label: String) -> Dictionary:
 		while not run.is_over() and steps < 400:
 			steps += 1
 			_step(run, r)
-			var problem: String = _broken(run, take)
+			var problem: String = _broken(run, own)
 			if problem != "":
 				ok(false, "run %d step %d in %s: %s" % [n, steps, run.state, problem])
 				return ends
@@ -77,9 +78,8 @@ func _broken(run: RunState, started_with: int) -> String:
 		return "credits do not add up"
 	if run.ledger < 0 or run.drops_left < 0:
 		return "negative number"
-	# Free ones may join on a new floor, but no other orb appears or goes missing.
-	var all: Array[OwnedOrb] = run.hopper + run.lost
-	if all.size() < started_with or (all.size() > started_with and all.filter(func(o: OwnedOrb) -> bool: return o.loaner).size() < all.size() - started_with):
+	# Free orbs come and go. No other orb appears or goes missing.
+	if (run.hopper + run.lost).filter(func(o: OwnedOrb) -> bool: return not o.loaner).size() != started_with:
 		return "orb count changed"
 	var seen: Dictionary = {}
 	for o: OwnedOrb in run.hopper + run.lost:

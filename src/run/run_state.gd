@@ -18,12 +18,13 @@ const STATES: Array[String] = [
 ]
 
 ## The rules before runs kept their own. Only for unfinished runs from then.
-const FIRST_TERMS: Dictionary = {"targets": [250, 650, 1600], "drops": [3, 3, 3], "top_up": 0}
+const FIRST_TERMS: Dictionary = {"targets": [250, 650, 1600], "drops": [3, 3, 3], "top_up": 0, "refill": false}
 
 var cfg: RulesConfig
 ## What the run started with, so that tuning never changes a run halfway: the target
-## and the drops of each floor, and up to how many orbs free ones are added.
-var terms: Dictionary = {"targets": [], "drops": [], "top_up": 0}
+## and the drops of each floor, up to how many orbs free ones are added, and whether
+## they also take the place of a lost or banked orb during a floor.
+var terms: Dictionary = {"targets": [], "drops": [], "top_up": 0, "refill": false}
 var capabilities: Array[String] = []
 
 var state: String = LOADOUT
@@ -39,6 +40,8 @@ var total_spent: int = 0
 var total_fined: int = 0
 var shards: int = 0
 var next_drop_id: int = 1
+## The number of the last free orb that joined.
+var free_orbs: int = 0
 
 ## Surviving orbs in this run.
 var hopper: Array[OwnedOrb] = []
@@ -76,6 +79,7 @@ static func create(config: RulesConfig, seed_value: int, caps: Array[String], bo
 		run.terms["targets"].append(int(f["quota"]))
 		run.terms["drops"].append(int(f["drops"]))
 	run.terms["top_up"] = config.whole("run", "top_up")
+	run.terms["refill"] = config.section("run")["refill"] == true
 	run.capabilities = caps.duplicate()
 	run.sockets = board_sockets.duplicate() if not board_sockets.is_empty() else config.section("board")["sockets"].duplicate()
 	return run
@@ -131,6 +135,11 @@ func orb_by_id(orb_id: String) -> OwnedOrb:
 		if o.id == orb_id:
 			return o
 	return null
+
+
+## How many of these are the player's, not free ones.
+func own_orbs(orbs: Array[OwnedOrb]) -> int:
+	return orbs.filter(func(o: OwnedOrb) -> bool: return not o.loaner).size()
 
 
 func usable_orbs() -> Array[OwnedOrb]:
@@ -446,12 +455,16 @@ func _enter_floor(index: int) -> void:
 	locked.clear()
 	floor_result = {}
 	last_drop = {}
-	var number: int = 1
-	for i: int in free_orbs_due():
-		while (hopper + lost).any(func(o: OwnedOrb) -> bool: return o.id == OwnedOrb.LOANER_PREFIX + str(number)):
-			number += 1
-		hopper.append(OwnedOrb.mint_loaner(cfg, number))
+	_add_free_orbs(free_orbs_due())
 	state = FLOOR_START
+
+
+func _add_free_orbs(count: int) -> void:
+	for i: int in count:
+		free_orbs += 1
+		while (hopper + lost).any(func(o: OwnedOrb) -> bool: return o.id == OwnedOrb.LOANER_PREFIX + str(free_orbs)):
+			free_orbs += 1
+		hopper.append(OwnedOrb.mint_loaner(cfg, free_orbs))
 
 
 func _bank(amount: int) -> void:
@@ -463,8 +476,12 @@ func _bank(amount: int) -> void:
 func _bank_orb(o: OwnedOrb, amount: int) -> void:
 	_bank(amount)
 	o.earned += amount
-	locked.append(o.id)
 	last_drop["banked"] = amount
+	if o.loaner and terms["refill"]:
+		# Its place goes to a new one.
+		hopper.erase(o)
+	else:
+		locked.append(o.id)
 
 
 func _remove_orb(o: OwnedOrb) -> void:
@@ -502,6 +519,8 @@ func _settle_pieces(o: OwnedOrb, y0: float, start: float, pieces: Array[DropResu
 
 
 func _after_drop() -> void:
+	if terms["refill"] and drops_left > 0:
+		_add_free_orbs(maxi(0, int(terms["top_up"]) - usable_orbs().size()))
 	if drops_left <= 0:
 		_end_floor("drops used")
 	elif usable_orbs().is_empty():
@@ -545,7 +564,7 @@ func _end_run(final_state: String, reason: String) -> void:
 	summary = {
 		"won": final_state == RUN_WON, "reason": reason, "floor": floor_index + 1, "gross": ledger, "tax": tax,
 		"net": ledger - tax, "banked": total_banked, "spent": total_spent, "fined": total_fined, "shards": shards,
-		"orbs_kept": hopper.size(), "orbs_lost": lost.size(),
+		"orbs_kept": own_orbs(hopper), "orbs_lost": own_orbs(lost),
 	}
 	carried.clear()
 	locked.clear()
@@ -569,7 +588,7 @@ func to_dict() -> Dictionary:
 		"hopper": hopper.map(func(o: OwnedOrb) -> Dictionary: return o.to_dict()),
 		"lost": lost.map(func(o: OwnedOrb) -> Dictionary: return o.to_dict()),
 		"locked": locked.duplicate(), "relics": relics.duplicate(), "belt": belt.duplicate(),
-		"foam_armed": foam_armed, "risk_bonus": risk_bonus, "terms": terms.duplicate(true),
+		"free_orbs": free_orbs, "foam_armed": foam_armed, "risk_bonus": risk_bonus, "terms": terms.duplicate(true),
 	}
 	for k: String in _INTS:
 		d[k] = get(k)
@@ -607,6 +626,7 @@ static func from_dict(d: Dictionary, config: RulesConfig) -> RunState:
 	if not saved is Dictionary or not (saved.get("top_up") is int or saved.get("top_up") is float):
 		return null
 	run.terms["top_up"] = int(saved["top_up"])
+	run.terms["refill"] = saved.get("refill") == true
 	for k: String in ["targets", "drops"]:
 		if not saved.get(k) is Array or saved[k].size() < config.floor_count():
 			return null
@@ -627,6 +647,7 @@ static func from_dict(d: Dictionary, config: RulesConfig) -> RunState:
 			orbs.append(o)
 		run.set(k, orbs)
 	run.foam_armed = d.get("foam_armed") == true
+	run.free_orbs = maxi(0, int(d.get("free_orbs", 0)))
 	run.risk_bonus = float(d.get("risk_bonus", 0.0))
 	return run if run._consistent() else null
 

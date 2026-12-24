@@ -20,7 +20,7 @@ func test_a_run_keeps_its_rules() -> void:
 	run = RunState.from_dict(text, cfg)
 	eq(run.terms, kept, "and after a reload")
 	eq(run.quota(), int(kept["targets"][0]), "target")
-	eq(new_run().terms, {"targets": [7, 7, 7], "drops": [9, 9, 9], "top_up": 1}, "a new run gets the new rules")
+	eq(new_run().terms, {"targets": [7, 7, 7], "drops": [9, 9, 9], "top_up": 1, "refill": false}, "a new run gets the new rules")
 
 
 func test_runs_from_before_keep_the_first_rules() -> void:
@@ -55,3 +55,30 @@ func test_free_orbs_fill_up() -> void:
 	run.state = RunState.EXTRACT_OR_DESCEND
 	run.descend()
 	ok(run.hopper.all(func(o: OwnedOrb) -> bool: return not o.loaner), "none when there are enough")
+
+
+func test_refills_during_a_floor() -> void:
+	cfg.section("run")["refill"] = true
+	for f: Dictionary in cfg.floors():
+		f["quota"] = 100000
+		f["drops"] = 5
+	var run: RunState = started(3)
+	var own: OwnedOrb = run.hopper[0]
+	play(run, own.id, "chute", 1.0)
+	run.bank()
+	eq([run.hopper.size(), run.usable_orbs().size(), run.locked], [4, 3, [own.id]], "an own orb rests and a free one steps in")
+	var free: OwnedOrb = run.usable_orbs()[-1]
+	play(run, free.id, "chute", 1.0)
+	run.bank()
+	ok(not run.hopper.has(free) and not run.lost.has(free), "a banked free orb is gone, not lost")
+	eq(run.usable_orbs().size(), 3, "three to drop")
+	eq(run.shards, 0, "no shards so far")
+	var again: OwnedOrb = run.usable_orbs()[-1]
+	ok(again.id != free.id, "a new id")
+	play(run, again.id, "incinerated")
+	eq([run.shards, run.usable_orbs().size()], [0, 3], "a lost free orb pays nothing")
+	run = RunState.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())), cfg)
+	eq([run.terms["refill"], run.free_orbs], [true, 3], "kept in the save")
+	play(run, run.usable_orbs()[-1].id, "chute", 1.0)
+	eq(run.risk(), "", "risk")
+	eq(run.usable_orbs().size(), 3, "a risked orb keeps its place")

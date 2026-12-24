@@ -2,7 +2,7 @@ extends SceneTree
 ## Bot play: whole runs through the real rules and the real board, no window.
 ## Use tools/bots.py, which starts several of these and adds up the results.
 ##   tools/gd.sh tools/bots.gd out=FILE bot=beginner runs=100 first=0 seed=1 [targets=40,60,80] [give=ID] [orb=steel:0.2] [never_risk] [no_nudge] [chaser] [rash]
-##   What if: [loaners=5] [top_up=5] [drops=4] [wider=0.6] [risk_pegs=0]
+##   What if: [loaners=5] [top_up=5] [refill=1] [drops=4] [wider=0.6] [risk_pegs=0]
 ## Every run starts with the free brass orbs, no credits and nothing owned.
 ##
 ## What each bot does. All stop a floor as soon as its target is met and always go deeper.
@@ -75,6 +75,8 @@ func _init() -> void:
 	if a.has("loaners"):
 		cfg.section("hub")["loaners"] = int(a["loaners"])
 	cfg.section("run")["top_up"] = int(a.get("top_up", cfg.section("run")["top_up"]))
+	if a.has("refill"):
+		cfg.section("run")["refill"] = a["refill"] == "1"
 	for f: Dictionary in cfg.floors():
 		f["drops"] = int(a.get("drops", f["drops"]))
 		f["chute_width"] = float(f["chute_width"]) + float(a.get("wider", "0"))
@@ -89,7 +91,7 @@ func _init() -> void:
 		return
 	var first: int = int(a.get("first", "0"))
 	if bot == "skilled":
-		_practise(int(a.get("seed", "1")), first)
+		_practise(int(a.get("seed", "1")), str(a["out"]).get_base_dir() + "/practice.txt")
 	var out: FileAccess = FileAccess.open(a["out"] + ".part", FileAccess.WRITE)
 	for i: int in int(a.get("runs", "10")):
 		var run_seed: int = SeedStream.derive(int(a.get("seed", "1")), "bots/%d" % (first + i))
@@ -226,7 +228,7 @@ func _drop(run: RunState, row: Dictionary) -> void:
 	assert(why == "")
 	if run.state == RunState.DECISION:
 		worth = run.decision["bank"]
-	row["drops"].append({"out": r.outcome if not r.split else "split", "ac": worth, "start": start, "nudges": nudged, "s": r.duration})
+	row["drops"].append({"paid": run.state == RunState.DECISION or int(run.last_drop["banked"]) > 0, "out": r.outcome if not r.split else "split", "ac": worth, "start": start, "nudges": nudged, "s": r.duration})
 	if bot == "skilled":
 		_remember(run.floor_index, r)
 
@@ -239,6 +241,7 @@ func _decide(run: RunState, row: Dictionary) -> void:
 			"beginner": do_risk = rng.randf() < 0.05
 			"skilled": do_risk = _worth_risking(run)
 	d["risked"] = do_risk
+	d["open"] = run.risk_block() == "" and run.floor_banked + int(run.decision["bank"]) < run.quota()
 	if do_risk:
 		run.risk()
 	else:
@@ -377,9 +380,13 @@ func _remember(floor_index: int, r: DropResult) -> void:
 
 
 ## Plain drops on each floor before the first run, so it has something to go by.
-func _practise(seed_value: int, first: int) -> void:
+## Kept in a file, because every batch starts with the same ones.
+func _practise(seed_value: int, path: String) -> void:
+	if FileAccess.file_exists(path):
+		memory = str_to_var(FileAccess.get_file_as_string(path))
+		return
 	for f: int in cfg.floor_count():
-		var run: RunState = _new_run(SeedStream.derive(seed_value, "practice/%d/%d" % [first, f]))
+		var run: RunState = _new_run(SeedStream.derive(seed_value, "practice/%d" % f))
 		run.floor_index = f
 		run.begin_floor()
 		for i: int in PRACTICE_DROPS:
@@ -392,6 +399,11 @@ func _practise(seed_value: int, first: int) -> void:
 			s.launch(aim["x"], aim["angle"], aim["speed"], aim["spin"])
 			_fall(s, run, false)
 			_remember(f, StageBoard.to_result(s.result(), 0))
+	var mine: String = "%s.%d" % [path, OS.get_process_id()]
+	var f: FileAccess = FileAccess.open(mine, FileAccess.WRITE)
+	f.store_string(var_to_str(memory))
+	f.close()
+	DirAccess.rename_absolute(mine, path)
 
 
 func _worth_risking(run: RunState) -> bool:
@@ -405,6 +417,9 @@ func _worth_risking(run: RunState) -> bool:
 			others.append(run.start_mult(o.id) * Formulas.base_yield(cfg, o.value))
 	others.sort()
 	others.reverse()
+	if run.terms["refill"]:
+		while others.size() < run.drops_left:
+			others.append(Formulas.base_yield(cfg, OwnedOrb.mint_loaner(cfg, 1).value))
 	var base: float = Formulas.base_yield(cfg, run.orb_by_id(d["orb_id"]).value)
 	var if_banked: float = _chance(run, others, need - int(d["bank"]))
 	var with: Array[float] = others.duplicate()

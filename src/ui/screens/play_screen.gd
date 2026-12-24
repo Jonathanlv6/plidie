@@ -323,7 +323,7 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	b.add_child(UiKit.heading("Bank it", 44, UiKit.GREEN))
 	b.add_child(UiKit.number("+" + UiKit.ac(d["bank"]), 48, UiKit.GREEN))
 	b.add_child(UiKit.fact("Floor total after", "%s of %s" % [after, UiKit.ac(r.quota())], UiKit.GREEN if after >= r.quota() else UiKit.IVORY))
-	b.add_child(UiKit.label("The orb is safe. It sits out the rest of this floor and is back on the next one.", 24, UiKit.IVORY, true))
+	b.add_child(UiKit.label("The orb is done, and a fresh free one takes its place." if o.loaner and r.terms["refill"] else "The orb is safe. It sits out the rest of this floor and is back on the next one.", 24, UiKit.IVORY, true))
 	b.add_child(UiKit.spacer())
 	b.add_child(UiKit.button("Bank " + UiKit.ac(d["bank"]), func() -> void: app.act(r.bank()), "Bank"))
 	var block: String = r.risk_block()

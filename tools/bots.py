@@ -2,7 +2,7 @@
 """Bot play: runs tools/bots.gd in several processes and adds up the results.
 
 tools/bots.py RUNS SEED [bot=beginner,careless,skilled] [targets=40,60,80] [give=ID] [orb=steel:0.2] [never_risk]
-    what if: [loaners=5] [drops=4] [wider=0.6] [risk_pegs=0]
+    what if: [refill=1] [loaners=5] [drops=4] [wider=0.6] [risk_pegs=0]
 
 What each bot does is written at the top of tools/bots.gd. The same runs and
 seed always give the same numbers.
@@ -10,7 +10,7 @@ seed always give the same numbers.
 import glob, hashlib, json, os, statistics as st, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHUNK = 25  # fixed, so the skilled bot's practice does not depend on the machine
+CHUNK = 10  # fixed, so the skilled bot's memory does not depend on the machine
 JOBS = 8
 
 
@@ -67,7 +67,7 @@ def report(bot, rows):
         k = len(fl)
         clear = sum(f["cleared"] for f in fl)
         drops = [d for f in fl for d in f["drops"]]
-        landed = [d for d in drops if d["out"] == "chute"]
+        landed = [d for d in drops if d["paid"]]
         ac = sorted(d["ac"] for d in landed if d["start"] == 1.0) or [0]
         q = lambda p: ac[min(len(ac) - 1, int(p * len(ac)))]
         lost = sum(d["out"] in ("incinerated", "shattered", "split") for d in drops)
@@ -82,8 +82,16 @@ def report(bot, rows):
             pct(sum(d["out"] == "shattered" for d in drops), len(drops)), lost / k))
         print("    AC a landed drop: middle %d, half between %d and %d, best tenth from %d; banked on the floor: middle %d, best tenth from %d" % (
             q(.5), q(.25), q(.75), q(.9), banked[k // 2], banked[int(.9 * k)]))
+        won = [f for f in fl if f["cleared"]]
+        open_ = [d for d in drops if d.get("open")]
+        print("    cleared with one landing %s of clears; risked %s of the %d landings that did not reach the target" % (
+            pct(sum(sum(d["paid"] for d in f["drops"]) == 1 for f in won), len(won)), pct(sum(d["risked"] for d in open_), len(open_)), len(open_)))
         print("    risked %d times; carried drops landed %s of %d" % (
-            len(risked), pct(sum(d["out"] == "chute" for d in carried), len(carried)), len(carried)))
+            len(risked), pct(sum(d["paid"] for d in carried), len(carried)), len(carried)))
+    # 12 s to aim, 5 s to bank or risk, 10 s of screens a floor, 40 s a workshop: a guess, not measured.
+    length = sorted(sum(sum(d["s"] + 12 + (5 if d["paid"] else 0) for d in f["drops"]) + 10 + 40 * (i > 0)
+                        for i, f in enumerate(r["floors"])) / 60 for r in rows)
+    print("  run length, partly guessed: middle %.1f min, longest tenth from %.1f min" % (length[n // 2], length[int(.9 * n)]))
     stranded = sum("stranded" in f for r in rows for f in r["floors"])
     bought = {}
     for r in rows:
