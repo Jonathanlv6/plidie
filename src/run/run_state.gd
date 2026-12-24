@@ -152,6 +152,7 @@ func spec_for(orb_id: String) -> DropSpec:
 	s.absorb_shatters = int(cfg.section("consumables")["foam"]["absorb"]) if foam_armed else 0
 	s.base_yield = Formulas.base_yield(cfg, o.value)
 	s.start_mult = start_mult(orb_id)
+	s.high_stakes = carried.has(orb_id) or drops_left == (0 if state == DROPPING else 1)
 	s.launch = drop.get("launch", {}) if state == DROPPING else {}
 	return s
 

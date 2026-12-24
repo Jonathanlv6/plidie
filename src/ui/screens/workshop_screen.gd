@@ -78,47 +78,76 @@ func _items(parent: Node, r: RunState, kind: String, full: bool) -> void:
 		_offer(parent, item, UiKit.ac(price), "%s%d" % [kind, i], buy, full or r.ledger < price)
 
 
-## Pick the socket for a peg, or the peg to remove.
+## Pick the peg to change on a map of the board.
 func _place(mode: String, index: int) -> void:
 	var r: RunState = app.run()
 	var pegs: Dictionary = app.cfg.section("pegs")
 	var new_peg: String = "" if mode == "remove" else r.workshop["draft" if mode == "draft" else "pegs"][index]
+	var blocked: Dictionary = {}
+	var prices: Dictionary = {}
+	for socket: String in r.sockets:
+		var now: String = r.sockets[socket]
+		prices[socket] = 0 if mode == "draft" else Workshop.cost(r, "remove" if mode == "remove" else Workshop.service_for(r, socket))
+		if now == "" and (mode == "remove" or not r.capabilities.has("peg_add")):
+			blocked[socket] = "There is no peg here."
+		elif mode != "remove" and now == new_peg:
+			blocked[socket] = "That peg is already here."
+		elif r.ledger < int(prices[socket]):
+			blocked[socket] = "You can't pay for this one."
+	var choose: Callable = func(socket: String) -> void:
+		var why: String
+		match mode:
+			"draft": why = Workshop.take_draft(r, index, socket)
+			"buy": why = Workshop.buy_peg(r, index, socket)
+			_: why = Workshop.remove_peg(r, socket)
+		if why == "":
+			app.close_overlay()
+		app.act(why)
 	var title: String = "Remove which peg?" if mode == "remove" else "Place the " + pegs[new_peg]["name"]
 	app.open_overlay(title, func(col: VBoxContainer) -> void:
-		var grid: GridContainer = GridContainer.new()
-		grid.columns = 4
-		for socket: String in r.sockets:
+		var h: HBoxContainer = UiKit.row(32)
+		col.add_child(h)
+		var next_floor: Dictionary = app.cfg.floors()[mini(r.floor_index + 1, app.cfg.floor_count() - 1)]
+		var map: BoardMap = BoardMap.make(r.sockets, blocked, int(next_floor["risk_pegs"]))
+		h.add_child(map)
+		var side: VBoxContainer = UiKit.column(14)
+		side.custom_minimum_size.x = 480
+		h.add_child(side)
+		var spot: Label = UiKit.heading("", 36)
+		var price: Label = UiKit.number("", 30)
+		var note: Label = UiKit.label("", 24, UiKit.RED, true)
+		var now_text: Label = UiKit.label("", 24, UiKit.IVORY, true)
+		for l: Label in [spot, now_text]:
+			side.add_child(l)
+		if new_peg != "":
+			side.add_child(UiKit.label("New: %s. %s" % [pegs[new_peg]["name"], pegs[new_peg]["text"]], 24, UiKit.GOLD, true))
+		side.add_child(price)
+		side.add_child(note)
+		var look: Callable = func(socket: String) -> void:
 			var now: String = r.sockets[socket]
-			var note: String = pegs[now]["name"] if now != "" else "Open stud"
-			var price: int = 0 if mode == "draft" else Workshop.cost(r, "remove" if mode == "remove" else Workshop.service_for(r, socket))
-			var block: bool = r.ledger < price or (now == "" if mode == "remove" else now == new_peg)
-			if now == "" and not r.capabilities.has("peg_add"):
-				block = true
-			var b: Button = UiKit.button("%s\n%s" % [socket.to_upper(), note], func() -> void:
-				var why: String
-				match mode:
-					"draft": why = Workshop.take_draft(r, index, socket)
-					"buy": why = Workshop.buy_peg(r, index, socket)
-					_: why = Workshop.remove_peg(r, socket)
-				if why == "":
-					app.close_overlay()
-				app.act(why), socket, "blocked" if block else "")
-			UiKit.with_sound(b, "ui_buy")
-			if price > 0:
-				b.text += "\n" + UiKit.ac(price)
-			b.custom_minimum_size = Vector2(300, 116)
-			b.add_theme_font_size_override("font_size", 22)
-			grid.add_child(b)
-		var scroll: ScrollContainer = ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(1290, 640)
-		scroll.follow_focus = true
-		var pad: MarginContainer = MarginContainer.new()
-		for side: String in ["left", "right", "top", "bottom"]:
-			pad.add_theme_constant_override("margin_" + side, 10)
-		pad.add_child(grid)
-		scroll.add_child(pad)
-		col.add_child(scroll)
-		col.add_child(UiKit.with_sound(UiKit.button("Cancel", app.close_overlay), "ui_back")), app.close_overlay, 1340)
+			spot.text = "Peg " + socket.to_upper()
+			now_text.text = "Now: %s. %s" % [pegs[now]["name"], pegs[now]["text"]] if now != "" else "Now: an open stud."
+			price.text = "Free" if int(prices[socket]) == 0 else UiKit.ac(prices[socket])
+			note.text = blocked.get(socket, "")
+		map.looked_at.connect(look)
+		map.picked.connect(choose)
+		# Studs the board data gives no place to.
+		var places: Dictionary = BoardMap.places()
+		var loose: GridContainer = GridContainer.new()
+		loose.columns = 4
+		for socket: String in r.sockets:
+			if not places.has(socket):
+				var b: Button = UiKit.with_sound(UiKit.button(socket.to_upper(), choose.bind(socket), socket, blocked.get(socket, "")), "ui_buy")
+				b.custom_minimum_size.x = 100
+				b.focus_entered.connect(look.bind(socket))
+				loose.add_child(b)
+		if loose.get_child_count() > 0:
+			side.add_child(UiKit.label("Open studs", 24, UiKit.MUTED))
+			side.add_child(loose)
+		side.add_child(UiKit.spacer())
+		side.add_child(UiKit.label("The map shows the next floor. Its red risk pegs belong to the cabinet and can't be changed.", 22, UiKit.MUTED, true))
+		side.add_child(UiKit.with_sound(UiKit.button("Cancel", app.close_overlay), "ui_back"))
+		look.call(r.sockets.keys()[0]), app.close_overlay, 1290)
 
 
 func _leave() -> void:

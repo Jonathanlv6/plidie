@@ -7,10 +7,16 @@ signal launch_requested(launch: Dictionary)
 ## {"pieces": Array, "fuse_left_s": float, "nudges_left": int}. See RunState.live_yield.
 signal live_changed(live: Dictionary)
 signal drop_finished(result: DropResult)
+signal aim_changed()
+
+const BOARD: String = "brass_assay_frame"
 
 const ALL_CAPABILITIES: Array[String] = [
 	"peg_swap", "peg_add", "peg_remove", "risk_bonus", "fuse_extend", "preview_bounces", "nudge_refill", "tether", "absorb_shatter",
 ]
+
+## Seconds to keep showing the board after a drop has been settled.
+var linger_s: float = 0.0
 
 
 ## Effects this board really implements. The workshop only offers these.
@@ -53,6 +59,20 @@ func set_paused(_paused: bool) -> void:
 ## Leave the current drop without a result.
 func cancel_drop() -> void:
 	pass
+
+
+## {"x", "angle", "speed", "spin"}, or empty when there is nothing to aim.
+func aim() -> Dictionary:
+	return {}
+
+
+func set_aim(_to: Dictionary) -> void:
+	pass
+
+
+## The lowest and highest value of each part of the aim.
+func aim_limits() -> Dictionary:
+	return {}
 
 
 func set_comfort(_screen_shake: bool, _reduced_motion: bool) -> void:

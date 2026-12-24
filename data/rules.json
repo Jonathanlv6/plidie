@@ -13,7 +13,7 @@
   },
   "yield": {"base_share": 0.25, "par": 250, "par_cap": 3.0, "cabinet_mult": 1.0, "audit_tax": 0.0, "bypass_mult": 0.25},
   "risk": {"keep": 0.5, "streak": 1.25},
-  "split": {"max_pieces": 6, "max_total_share": 1.3225},
+  "split": {"max_pieces": 16, "max_total_share": 1.3225},
   "salvage": {
     "base": 8.0, "exponent": 0.55, "cabinet": 1.0,
     "cause": {"shatter": 1.0, "furnace": 0.8, "abandoned": 0.8, "confiscated": 0.8}

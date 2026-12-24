@@ -27,7 +27,7 @@ func configure(save_path: String = "user://save.json", settings_path: String = "
 	settings.load_file()
 	session = GameSession.new(cfg, SaveStore.new(save_path))
 	session.save_failed.connect(func(message: String) -> void: toast("Not saved: " + message))
-	board = with_board if with_board != null else FakeBoard.new(cfg)
+	board = with_board if with_board != null else StageBoard.new(cfg)
 
 
 func _ready() -> void:
@@ -43,6 +43,8 @@ func _ready() -> void:
 	add_child(bg)
 	_layer = _full_rect()
 	_overlay = _full_rect()
+	# Above the board, whose art reaches z 70.
+	_overlay.z_index = 100
 	_toast = PanelContainer.new()
 	_toast.add_theme_stylebox_override("panel", UiKit.box(Color("3a2f1a"), UiKit.AMBER, 2, 18))
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 24)
@@ -51,6 +53,7 @@ func _ready() -> void:
 	_toast_text = UiKit.label("", 24, UiKit.GOLD)
 	_toast.add_child(_toast_text)
 	_toast.hide()
+	_toast.z_index = 300
 	add_child(_toast)
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void:
 		if not _moving_focus:
@@ -246,7 +249,21 @@ func _on_drop_finished(result: DropResult) -> void:
 		safe.orb_id = session.run.drop["orb_id"]
 		safe.outcome = DropResult.ABORTED
 		session.run.resolve(safe)
-	act("")
+	# Settled and saved at once, so leaving now cannot change the outcome. The
+	# board stays up for a moment so that the player sees how it ended.
+	session.commit("")
+	if board.linger_s <= 0.0:
+		_show_settled()
+		return
+	if _screen is PlayScreen:
+		(_screen as PlayScreen).show_landed()
+	get_tree().create_timer(board.linger_s).timeout.connect(_show_settled)
+
+
+func _show_settled() -> void:
+	if session.run != null and _page == "run":
+		_play_changes()
+		refresh()
 
 
 # --- Overlays ----------------------------------------------------------------

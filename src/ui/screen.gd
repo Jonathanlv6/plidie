@@ -73,3 +73,18 @@ func orb_button(o: Dictionary, id: String, action: Callable, note: String = "", 
 		v.modulate.a = 0.6
 	UiKit.fill_button(b, v)
 	return b
+
+
+## How a drop ended, in one sentence.
+static func drop_line(cfg: RulesConfig, d: Dictionary) -> String:
+	var who: String = orb_title(cfg, d["orb"])
+	match d["outcome"]:
+		"split": return "%s split. %d of %d pieces got out for %s." % [who, d["split_saved"], d["split"], UiKit.ac(d["banked"])]
+		"shattered": return "%s shattered. You got %d shards." % [who, d["shards"]]
+		"incinerated":
+			if float(d["miss_distance_mm"]) >= 0.0:
+				return "%s burned, %.1f mm from the chute. You got %d shards." % [who, d["miss_distance_mm"], d["shards"]]
+			return "%s burned. You got %d shards." % [who, d["shards"]]
+		"bypass": return "%s left by the side bypass for %s." % [who, UiKit.ac(d["banked"])]
+		"aborted": return "%s was pulled out safely for 0 AC." % who
+	return "%s banked %s." % [who, UiKit.ac(d["banked"])] if int(d["banked"]) > 0 else "%s kept its value at risk." % who

@@ -227,7 +227,7 @@ func _check_heard() -> void:
 
 func _open() -> void:
 	app = App.new()
-	app.configure(save_path, settings_path)
+	app.configure(save_path, settings_path, FakeBoard.new(RulesConfig.load_default()))
 	(app.board as FakeBoard).play_time = 0.6
 	root.add_child(app)
 	await _wait(4)

@@ -11,6 +11,8 @@ var _usable: Array[String] = []
 var _live: Label
 var _fuse: Label
 var _nudges: Label
+var _live_title: Label
+var _sliders: Dictionary = {}
 
 
 func build() -> void:
@@ -30,12 +32,9 @@ func build() -> void:
 	if r.state == RunState.DECISION:
 		_build_decision(h, r)
 		return
-	var frame: PanelContainer = PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UiKit.box(UiKit.VAULT, UiKit.BRASS, 4, 8))
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.clip_contents = true
-	h.add_child(frame)
-	frame.add_child(app.board)
+	app.board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	app.board.clip_contents = true
+	h.add_child(app.board)
 	if r.state == RunState.CHOOSE_ORB:
 		app.board.prepare(r.spec_for(selected))
 		_build_picker(h, r)
@@ -108,6 +107,7 @@ func _build_picker(parent: Node, r: RunState) -> void:
 		b.toggle_mode = true
 		b.button_pressed = o.id == selected
 		list.add_child(b)
+	_build_aim(v)
 	if r.belt.has("foam") or r.foam_armed:
 		v.add_child(UiKit.button("Shatter-Foam ready" if r.foam_armed else "Use Shatter-Foam Coat", func() -> void: app.act(r.arm_foam()), "Foam", "armed" if r.foam_armed else ""))
 	if r.quota_met():
@@ -116,6 +116,47 @@ func _build_picker(parent: Node, r: RunState) -> void:
 	go.add_theme_font_size_override("font_size", 34)
 	go.custom_minimum_size.y = 84
 	v.add_child(go)
+
+
+## Sliders for the launcher, which any input can use. The board also takes the
+## mouse, keys and sticks directly.
+func _build_aim(parent: Node) -> void:
+	if app.board.aim().is_empty():
+		return
+	var c: VBoxContainer = UiKit.card(parent)
+	c.add_theme_constant_override("separation", 6)
+	var limits: Dictionary = app.board.aim_limits()
+	for row: Array in [["x", "Position", 0.1], ["angle", "Angle", 1.0], ["speed", "Power", 0.25], ["spin", "Spin", 1.0]]:
+		var key: String = row[0]
+		var h: HBoxContainer = UiKit.row(14)
+		var name_label: Label = UiKit.label(row[1], 24)
+		name_label.custom_minimum_size.x = 110
+		var bar: HSlider = HSlider.new()
+		bar.name = "aim_" + key
+		bar.min_value = limits[key][0]
+		bar.max_value = limits[key][1]
+		bar.step = 0.01
+		bar.custom_step = row[2]
+		bar.custom_minimum_size.y = 40
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var value: Label = UiKit.number("", 24)
+		value.custom_minimum_size.x = 84
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		for n: Control in [name_label, bar, value]:
+			h.add_child(n)
+		c.add_child(h)
+		_sliders[key] = [bar, value]
+		bar.value_changed.connect(func(to: float) -> void: app.board.set_aim({key: to}))
+	c.add_child(UiKit.label("Mouse: left-drag aims, right-drag moves, wheel sets power.\nKeys: A D, Q E, W S, Z C. Shift is finer.", 21, UiKit.MUTED, true))
+	app.board.aim_changed.connect(_show_aim)
+	_show_aim()
+
+
+func _show_aim() -> void:
+	var a: Dictionary = app.board.aim()
+	for key: String in _sliders:
+		(_sliders[key][0] as HSlider).set_value_no_signal(a[key])
+		(_sliders[key][1] as Label).text = ("%+.0f" if key in ["angle", "spin"] else "%.1f") % float(a[key])
 
 
 func _pick(id: String) -> void:
@@ -128,7 +169,8 @@ func _build_dropping(parent: Node, r: RunState) -> void:
 	v.custom_minimum_size.x = 540
 	parent.add_child(v)
 	var y: VBoxContainer = UiKit.card(v, 0, UiKit.BRASS)
-	y.add_child(UiKit.label("If it lands now", 24, UiKit.MUTED))
+	_live_title = UiKit.label("If it lands now", 24, UiKit.MUTED, true)
+	y.add_child(_live_title)
 	_live = UiKit.number(UiKit.ac(r.live_yield([{}])), 64)
 	y.add_child(_live)
 	var o: OwnedOrb = r.orb_by_id(selected)
@@ -146,8 +188,23 @@ func _build_dropping(parent: Node, r: RunState) -> void:
 	v.add_child(UiKit.label("Nudge: A, D, W or arrow keys. Belt: 1 to 3.\nGamepad: shoulder buttons and Y, D-pad for the belt.", 22, UiKit.MUTED, true))
 
 
+## The drop is settled; say how it ended while the board is still up.
+func show_landed() -> void:
+	var r: RunState = app.run()
+	if _live == null:
+		return
+	if r.state == RunState.DECISION:
+		_live_title.text = "Into the chute"
+		_live.text = UiKit.ac(r.decision["bank"])
+	else:
+		_live_title.text = drop_line(app.cfg, r.last_drop)
+		_live.text = UiKit.ac(r.last_drop["banked"])
+
+
 func _use(id: String) -> void:
 	var r: RunState = app.run()
+	if r.state != RunState.DROPPING:
+		return
 	var why: String = r.use_in_drop(id)
 	app.session.commit(why)
 	if why != "":
