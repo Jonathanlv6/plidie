@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Bot play: runs tools/bots.gd in several processes and adds up the results.
+
+tools/bots.py RUNS SEED [bot=beginner,careless,skilled] [targets=40,60,80] [give=ID] [orb=steel:0.2] [never_risk]
+    what if: [loaners=5] [drops=4] [wider=0.6] [risk_pegs=0]
+
+What each bot does is written at the top of tools/bots.gd. The same runs and
+seed always give the same numbers.
+"""
+import glob, hashlib, json, os, statistics as st, subprocess, sys, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHUNK = 25  # fixed, so the skilled bot's practice does not depend on the machine
+JOBS = 8
+
+
+def fingerprint():
+    """Changes with anything that could change a result."""
+    h = hashlib.sha1()
+    for pattern in ("data/*.json", "data/boards/*.json", "src/sim/*.gd", "src/run/*.gd", "src/run/drop/*.gd", "tools/bots.gd"):
+        for f in sorted(glob.glob(os.path.join(ROOT, pattern))):
+            h.update(open(f, "rb").read())
+    return h.hexdigest()[:10]
+
+
+def play(bot, runs, seed, extra):
+    """Each batch is a file in build/bots, so a stopped measurement goes on where it was."""
+    name = "-".join([fingerprint(), bot, str(seed)] + extra).replace(":", "_")
+    folder = os.path.join(ROOT, "build", "bots", name)
+    os.makedirs(folder, exist_ok=True)
+    files = [os.path.join(folder, "%06d.json" % first) for first in range(0, runs, CHUNK)]
+    todo = [(i * CHUNK, f) for i, f in enumerate(files) if not os.path.exists(f)]
+    going = []
+    while todo or going:
+        while todo and len(going) < JOBS:
+            first, out = todo.pop(0)
+            log = open(out + ".log", "w")
+            going.append((subprocess.Popen(
+                ["tools/gd.sh", "tools/bots.gd", "out=" + out, "bot=" + bot, "seed=%d" % seed,
+                 "first=%d" % first, "runs=%d" % CHUNK, *extra],
+                cwd=ROOT, stdout=log, stderr=log), out))
+        done = [g for g in going if g[0].poll() is not None]
+        going = [g for g in going if g not in done]
+        for _, out in done:
+            text = open(out + ".log").read()
+            if "ERROR" in text or not os.path.exists(out):
+                sys.exit("a bot failed:\n" + text[:3000])
+        time.sleep(0.1)
+    return [json.loads(line) for f in files for line in open(f)][:runs]
+
+
+def pct(a, b):
+    return "%.1f%%" % (100.0 * a / b) if b else "-"
+
+
+def report(bot, rows):
+    n = len(rows)
+    wins = sum(r["win"] for r in rows)
+    print("%s: %d runs, %s won all floors (margin %.1f points)" % (
+        bot, n, pct(wins, n), 196.0 * (max(wins, 1) / n * (1 - wins / n) / n) ** 0.5))
+    for i in range(3):
+        fl = [r["floors"][i] for r in rows if len(r["floors"]) > i]
+        if not fl:
+            continue
+        k = len(fl)
+        clear = sum(f["cleared"] for f in fl)
+        drops = [d for f in fl for d in f["drops"]]
+        landed = [d for d in drops if d["out"] == "chute"]
+        ac = sorted(d["ac"] for d in landed if d["start"] == 1.0) or [0]
+        q = lambda p: ac[min(len(ac) - 1, int(p * len(ac)))]
+        lost = sum(d["out"] in ("incinerated", "shattered", "split") for d in drops)
+        out_of_orbs = sum(not f["cleared"] and f["unused"] > 0 for f in fl)
+        banked = sorted(f["banked"] for f in fl)
+        risked = [d for d in landed if d.get("risked")]
+        carried = [d for d in drops if d["start"] > 1.0]
+        print("  floor %d: reached %d, cleared %s (margin %.1f), failed with drops left but no orbs %s" % (
+            i + 1, k, pct(clear, k), 196.0 * (clear / k * (1 - clear / k) / k) ** 0.5, pct(out_of_orbs, k)))
+        print("    orbs at start %.2f, drops used %.2f, chute %s, shattered %s, orbs lost %.2f a floor" % (
+            st.mean(f["orbs"] for f in fl), len(drops) / k, pct(len(landed), len(drops)),
+            pct(sum(d["out"] == "shattered" for d in drops), len(drops)), lost / k))
+        print("    AC a landed drop: middle %d, half between %d and %d, best tenth from %d; banked on the floor: middle %d, best tenth from %d" % (
+            q(.5), q(.25), q(.75), q(.9), banked[k // 2], banked[int(.9 * k)]))
+        print("    risked %d times; carried drops landed %s of %d" % (
+            len(risked), pct(sum(d["out"] == "chute" for d in carried), len(carried)), len(carried)))
+    stranded = sum("stranded" in f for r in rows for f in r["floors"])
+    bought = {}
+    for r in rows:
+        for b in r["bought"]:
+            bought[b] = bought.get(b, 0) + 1
+    print("  middle credits taken home %d; stranded without orbs %d; bought %s" % (
+        st.median(r["net"] for r in rows), stranded, bought or "nothing"))
+    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    runs, seed = int(sys.argv[1]), int(sys.argv[2])
+    extra = [a for a in sys.argv[3:] if not a.startswith("bot=")]
+    bots = [a[4:].split(",") for a in sys.argv[3:] if a.startswith("bot=")] or [["beginner", "careless", "skilled"]]
+    for b in bots[0]:
+        report(b, play(b, runs, seed, extra))
