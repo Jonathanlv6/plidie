@@ -620,8 +620,8 @@ func _warn_then(leave: Callable) -> void:
 	var o: OwnedOrb = session.run.orb_by_id(session.run.drop["orb_id"])
 	var paid: int = Formulas.shards(cfg, o, "abandoned")
 	confirm("Leave during a drop?",
-			"This drop already counts. If you leave now, your %s orb (worth %s) is lost for good, with everything it carries. You get %d shards for it." \
-			% [cfg.section("materials")[o.material]["name"], UiKit.ac(o.value), paid],
+			"This drop already counts. If you leave now, your %s orb (worth %s) is lost for good, with everything it carries.%s" \
+			% [cfg.section("materials")[o.material]["name"], UiKit.ac(o.value), " You get %d shards for it." % paid if paid > 0 else ""],
 			"Leave and lose the orb", func() -> void:
 				board.cancel_drop()
 				session.commit(session.run.resolve_interrupted())

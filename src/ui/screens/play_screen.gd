@@ -338,7 +338,7 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	else:
 		k.add_child(UiKit.label("Only the multiplier carries over. Flat credits from a drop never do.", 24, UiKit.IVORY, true))
 	var paid: int = Formulas.shards(app.cfg, o, "furnace")
-	k.add_child(UiKit.label("Lose the next drop, or miss the target, and you lose the orb (worth %s) and everything it carries. You would get about %d shards." % [UiKit.ac(o.value), paid], 24, UiKit.RED, true))
+	k.add_child(UiKit.label("Lose the next drop, or miss the target, and you lose the orb (worth %s) and everything it carries.%s" % [UiKit.ac(o.value), " You would get about %d shards." % paid if paid > 0 else ""], 24, UiKit.RED, true))
 	k.add_child(UiKit.spacer())
 	if block != "":
 		k.add_child(UiKit.label("Not possible: %s." % block, 24, UiKit.MUTED, true))

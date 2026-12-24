@@ -24,15 +24,17 @@ func build() -> void:
 
 
 ## A one-time explanation, shown the first time something new appears.
-func hint(parent: Node, id: String, text: String) -> void:
+## True when it is shown.
+func hint(parent: Node, id: String, text: String) -> bool:
 	if app.tutorial != null or app.session.profile.seen.has(id):
-		return
+		return false
 	app.showing_hint(id)
 	var p: PanelContainer = PanelContainer.new()
 	p.name = "Hint_" + id
 	p.add_theme_stylebox_override("panel", UiKit.box(Color("2b2413"), UiKit.GOLD, 2, 14))
 	parent.add_child(p)
 	p.add_child(UiKit.label(text, 24, UiKit.IVORY, true))
+	return true
 
 
 ## Title on the left, something small on the right.
@@ -90,13 +92,14 @@ func orb_button(o: Dictionary, id: String, action: Callable, note: String = "", 
 ## How a drop ended, in one sentence.
 static func drop_line(cfg: RulesConfig, d: Dictionary) -> String:
 	var who: String = orb_title(cfg, d["orb"])
+	var got: String = " You got %d shards." % d["shards"] if int(d["shards"]) > 0 else ""
 	match d["outcome"]:
 		"split": return "%s split. %d of %d pieces got out for %s." % [who, d["split_saved"], d["split"], UiKit.ac(d["banked"])]
-		"shattered": return "%s shattered. You got %d shards." % [who, d["shards"]]
+		"shattered": return "%s shattered.%s" % [who, got]
 		"incinerated":
 			if float(d["miss_distance_mm"]) >= 0.0:
-				return "%s burned, %.1f mm from the chute. You got %d shards." % [who, d["miss_distance_mm"], d["shards"]]
-			return "%s burned. You got %d shards." % [who, d["shards"]]
+				return "%s burned, %.1f mm from the chute.%s" % [who, d["miss_distance_mm"], got]
+			return "%s burned.%s" % [who, got]
 		"bypass": return "%s left by the side bypass for %s." % [who, UiKit.ac(d["banked"])]
 		"aborted": return "%s was pulled out safely for 0 AC." % who
 	return "%s banked %s." % [who, UiKit.ac(d["banked"])] if int(d["banked"]) > 0 else "%s kept its value at risk." % who

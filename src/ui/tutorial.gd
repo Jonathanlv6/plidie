@@ -307,6 +307,9 @@ func take_focus() -> void:
 	app.hold_screen(holds())
 	if holds():
 		_got_it.grab_focus()
+	elif lesson() == "finish":
+		# Launch would have the focus, and pressing it is not what is asked.
+		(app.current_screen().find_child("Finish", true, false) as Control).grab_focus()
 
 
 func _next() -> void:
@@ -384,10 +387,15 @@ func _place() -> void:
 	if middle.x > size.x * 0.28 and middle.x < size.x * 0.66 and at.size.x < size.x * 0.4:
 		# On the board. The column on the right has room.
 		to = Vector2(size.x * 0.665, middle.y - s.y * 0.5)
+		# What the drop is worth stays in sight.
+		if practice.run.state == RunState.DROPPING:
+			to.y = maxf(to.y, size.y * 0.43)
 	elif middle.x <= size.x * 0.28:
 		to = Vector2(at.end.x + EDGE, at.position.y)
 	elif at.size.y > size.y * 0.45:
 		to = Vector2(size.x - s.x - EDGE * 2.0, EDGE)
+	elif at.size.x > size.x * 0.4:
+		to = Vector2(middle.x - s.x * 0.5, at.end.y + EDGE * 2.0)
 	elif at.position.y > s.y + EDGE * 2.0:
 		to = Vector2(middle.x - s.x * 0.5, at.position.y - s.y - EDGE)
 	else:

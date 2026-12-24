@@ -9,8 +9,8 @@ func build() -> void:
 	var v: VBoxContainer = UiKit.column(16)
 	add_child(v)
 	header(v, "Workshop", UiKit.ac(r.ledger))
-	v.add_child(UiKit.label("What you spend here comes out of what you take home.", 24, UiKit.MUTED, true))
-	hint(v, "workshop", "Pegs change the board for this run. Relics work all run long. Belt items are used once, during or before a drop.")
+	if not hint(v, "workshop", "Pegs change the board for this run. Relics work all run long. Belt items are used once, during or before a drop."):
+		v.add_child(UiKit.label("What you spend here comes out of what you take home.", 24, UiKit.MUTED, true))
 	var h: HBoxContainer = UiKit.row(24)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(h)

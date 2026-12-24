@@ -32,6 +32,9 @@ Godot --path . src/lab/drop_lab.tscn    # Drop Lab, the board alone, for testing
 tools/gd.sh tests/run_rules_tests.gd [name]   # run rules, saving, and every workshop item on the real board
 tools/ui_playthrough.sh 1280x800        # every screen on a stand-in board (tests/support/, never in the game)
 tools/ui_playthrough.sh 1280x800 real   # complete runs on the real board. Pictures go to build/shots
+tools/ui_playthrough.sh 1280x800 tutorial   # the tutorial: played, failed, skipped, left, replayed
+# A window that loses focus cancels a click halfway. For checks without pictures use:
+#   Godot --headless --path . --script tests/tutorial_playthrough.gd -- 1280x800
 ```
 
 `tools/gd.sh` finds Godot in /Applications. Set `GODOT` to use another path. After adding or pulling scripts, run Godot with `--headless --path . --import` once so class names are found.
@@ -135,3 +138,11 @@ Sprites have their origin at the collider's centre, at 32 px per D for 1080p (re
 ## Why our own physics
 
 The Godot Rapier add-on (v0.36.2) was tested first. It runs on Godot 4.8, and its solver iterations are real sub-steps: free fall matched 4 sub-steps. But it combines the bounce of two surfaces by its own rule, not the one this game needs, it was not built to run ahead for an exact aim preview, and it adds about 110 MB of zipped binaries. The board only needs circles against circles and lines, so a small solver does it with exact control. If we ever need stacking or complex bodies, Rapier is the tested fallback.
+
+## Tutorial, free orbs and hints
+
+- The tutorial plays on the normal screens. `src/run/practice.gd` holds its run and undoes losses. `src/ui/tutorial.gd` picks the lesson, points at things and has all the words. Everything it shows is a real drop: the nudge it asks for is found by simulating the rest of the drop on a copy.
+- `App.run()` is the run on screen, so the practice run during the tutorial. The player's own is `app.session.run`.
+- The profile remembers `tutorial_done`, `tutorial_saved` (left halfway) and `seen` (hints and actions that need no more explaining). Older saves without them load.
+- Every run can start with three free brass orbs. They have ids like `loaner-1`, exist for that run only, and never reach the vault.
+- `Screen.hint(parent, id, text)` explains something new once.

@@ -56,6 +56,7 @@ func _play() -> void:
 	await _look("loadout_picked")
 	await _press("Start")
 	await _look("floor_start")
+	_ok(not app.session.profile.seen.has("workshop"), "nothing is explained before it appears")
 	await _press("Begin")
 	app.run().belt = ["foam", "cryo", "tether"]
 	app.refresh()
@@ -81,6 +82,7 @@ func _play() -> void:
 	_at("floor_result")
 	await _look("floor_cleared")
 	await _press("Next")
+	_ok(_top().find_child("Hint_workshop", true, false) != null, "the first workshop is explained")
 	await _look("workshop")
 	await _press("draft0")
 	await _look("place_peg")
@@ -97,6 +99,7 @@ func _play() -> void:
 	_ok(app.run().sockets["a2"] == "", "peg removed")
 	await _look("workshop_used")
 	await _press("Leave")
+	_ok(app.session.profile.seen.has("workshop") and _top().find_child("Hint_descend", true, false) != null, "then the next new thing is")
 	await _look("extract_or_descend")
 	await _press("Descend")
 	await _press("Begin")
@@ -135,6 +138,7 @@ func _play() -> void:
 	await _press("Leave")
 	await _look("leave_free_peg")
 	await _press("Yes")
+	_ok(_top().find_child("Hint_descend", true, false) == null, "a hint shows only once")
 	await _press("Descend")
 	await _press("Begin")
 	await _drop(_result("chute", 60.0))
@@ -180,6 +184,10 @@ func _play() -> void:
 
 
 func _set_up(kind: String) -> void:
+	# Without a window Godot ignores --resolution, so the size comes after "--".
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if not args.is_empty():
+		root.size = Vector2i(int(args[0].get_slice("x", 0)), int(args[0].get_slice("x", 1)))
 	save_path = "user://ui-test-%d-save.json" % OS.get_process_id()
 	settings_path = "user://ui-test-%d-settings.cfg" % OS.get_process_id()
 	_clean_up()

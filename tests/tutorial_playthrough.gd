@@ -146,7 +146,7 @@ func _do(id: String, want: String = "chute") -> void:
 			match device:
 				"keys": await _hold(KEY_D, 14)
 				"pad": await _hold_pad(JOY_BUTTON_RIGHT_SHOULDER, 14)
-				"mouse": await _mouse(_board_at(Vector2(14.0, 8.0)), MOUSE_BUTTON_MASK_RIGHT, MOUSE_BUTTON_RIGHT)
+				"mouse": await _mouse(_board_at(Vector2(14.0 if float(app.board.aim()["x"]) < 10.0 else 6.0, 12.0)), MOUSE_BUTTON_MASK_RIGHT, MOUSE_BUTTON_RIGHT)
 		"aim":
 			match device:
 				"keys": await _hold(KEY_Q, 14)
@@ -351,6 +351,7 @@ func _leave_everywhere() -> void:
 			if id == "":
 				# Banking the last orb ends the floor without the Finish button.
 				app._end_tutorial()
+				app.session.profile.tutorial_done = false
 				app.open_tutorial()
 				continue
 			await _do(id)
