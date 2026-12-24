@@ -92,6 +92,7 @@ func config_for(spec: DropSpec) -> Dictionary:
 	floor_numbers["fuse_s"] = spec.fuse_s
 	floor_numbers["chute_width"] = spec.chute_width
 	floor_numbers["nudges"] = spec.nudges
+	floor_numbers.merge(spec.floor_changes, true)
 	var changes: Dictionary = {}
 	var first: Dictionary = sockets()
 	for id: String in spec.sockets:

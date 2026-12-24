@@ -18,6 +18,10 @@ var vault: Array[OwnedOrb] = []
 var lost_log: Array[Dictionary] = []
 ## Things the player has been shown or has done once, so they are not explained again.
 var seen: Array[String] = []
+## The tutorial was finished, skipped or turned down once.
+var tutorial_done: bool = false
+## A tutorial that was left halfway. See Practice.to_dict.
+var tutorial_saved: Dictionary = {}
 
 
 static func create(config: RulesConfig, seed_value: int) -> Profile:
@@ -81,6 +85,7 @@ const _INTS: Array[String] = [
 func to_dict() -> Dictionary:
 	var d: Dictionary = {
 		"profile_seed": str(profile_seed), "lost_log": lost_log.duplicate(true), "seen": seen.duplicate(),
+		"tutorial_done": tutorial_done, "tutorial_saved": tutorial_saved.duplicate(true),
 		"vault": vault.map(func(o: OwnedOrb) -> Dictionary: return o.to_dict()),
 	}
 	for k: String in _INTS:
@@ -102,6 +107,9 @@ static func from_dict(d: Dictionary, config: RulesConfig) -> Profile:
 	if d.get("seen") is Array:
 		for item: Variant in d["seen"]:
 			p.seen.append(str(item))
+	p.tutorial_done = d.get("tutorial_done") == true
+	if d.get("tutorial_saved") is Dictionary:
+		p.tutorial_saved = d["tutorial_saved"]
 	var ids: Dictionary = {}
 	for item: Variant in d["vault"]:
 		var o: OwnedOrb = OwnedOrb.from_dict(item, config) if item is Dictionary else null

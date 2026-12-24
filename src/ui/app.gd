@@ -10,8 +10,11 @@ var settings: GameSettings
 var board: BoardAdapter
 ## True while the player uses a gamepad, so that hints name the right buttons.
 var using_pad: bool = false
+## The guided practice run while it is being played.
+var tutorial: Tutorial
 
 var _layer: Control
+var _coach: Control
 var _overlay: Control
 var _toast: PanelContainer
 var _toast_text: Label
@@ -20,6 +23,8 @@ var _page: String = "title"
 var _overlays: Array[Dictionary] = []
 ## True while the app places the focus itself, which should be silent.
 var _moving_focus: bool = false
+## Hints on the current screen. They count as read once the player goes on.
+var _hints: Array[String] = []
 var _heard_banked: int = 0
 var _heard_state: String = ""
 
@@ -50,6 +55,7 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_layer = _full_rect()
+	_coach = _full_rect()
 	_overlay = _full_rect()
 	_toast = PanelContainer.new()
 	_toast.add_theme_stylebox_override("panel", UiKit.box(Color("3a2f1a"), UiKit.AMBER, 2, 18))
@@ -80,6 +86,9 @@ func _ready() -> void:
 		SaveStore.NEWER: toast("This save is from a newer version of the game. Progress will not be saved.")
 	if session.interrupted_drop:
 		toast("The game closed during a drop, so that orb was lost.")
+	# A player from before there was a tutorial is asked once.
+	if not session.profile.tutorial_done and session.profile.tutorial_saved.is_empty() and (session.run != null or session.profile.runs_started > 0):
+		_offer_tutorial()
 
 
 ## Without its board there is no game, so say so instead of starting.
@@ -129,6 +138,11 @@ func needs_aim_hint() -> bool:
 	return not session.profile.seen.has("aim")
 
 
+func showing_hint(id: String) -> void:
+	if not _hints.has(id):
+		_hints.append(id)
+
+
 func mark_seen(what: String) -> void:
 	if not session.profile.seen.has(what):
 		session.profile.seen.append(what)
@@ -142,7 +156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_overlays[-1]["cancel"].call()
 	elif event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
-		if session.run != null and _page == "run" and not has_overlay():
+		if run() != null and _page == "run" and not has_overlay():
 			open_pause()
 	elif event.is_action_pressed("ui_cancel") and _page in ["loadout", "collection"]:
 		get_viewport().set_input_as_handled()
@@ -156,9 +170,9 @@ func go(page: String) -> void:
 	_page = page
 	if page == "loadout":
 		LoadoutScreen.reset(session)
-	if session.run != null:
-		_heard_banked = session.run.total_banked
-		_heard_state = session.run.state
+	if run() != null:
+		_heard_banked = run().total_banked
+		_heard_state = run().state
 	Sfx.track("game" if page == "run" else "hub")
 	refresh()
 
@@ -167,17 +181,41 @@ func screen_name() -> String:
 	return _screen.name if _screen != null else ""
 
 
+## The run on screen: the practice run during the tutorial.
 func run() -> RunState:
-	return session.run
+	return tutorial.practice.run if tutorial != null else session.run
+
+
+func current_screen() -> Screen:
+	return _screen
+
+
+## True while an overlay or a tutorial message keeps input off the screen.
+func is_blocked() -> bool:
+	return has_overlay() or (tutorial != null and tutorial.holds())
+
+
+## Keeps the focus off the screen while something in front of it has it.
+func hold_screen(held: bool) -> void:
+	if held:
+		_screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	elif not has_overlay() and _screen.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED:
+		_screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		_focus_in(_screen, _screen.first_focus)
 
 
 ## Rebuilds the current screen, keeping focus on the same button when it can.
 func refresh() -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var keep: String = String(focused.name) if focused != null and not has_overlay() else ""
+	var old_hints: Array[String] = _hints.duplicate()
 	var next: Screen = _make_screen()
 	next.name = next.get_meta("screen_name")
 	var same: bool = _screen != null and _screen.name == next.name
+	if not same:
+		for id: String in old_hints:
+			mark_seen(id)
+		_hints.clear()
 	if board.get_parent() != null:
 		board.get_parent().remove_child(board)
 	if _screen != null:
@@ -185,7 +223,7 @@ func refresh() -> void:
 		_screen.queue_free()
 	_screen = next
 	_layer.add_child(next.setup(self))
-	if has_overlay():
+	if is_blocked():
 		_screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 		return
 	_focus_in(_screen, keep if same else _screen.first_focus)
@@ -194,8 +232,8 @@ func refresh() -> void:
 func _make_screen() -> Screen:
 	var s: Screen
 	var id: String = _page
-	if _page == "run" and session.run != null:
-		id = session.run.state
+	if _page == "run" and run() != null:
+		id = run().state
 	match id:
 		"loadout": s = LoadoutScreen.new()
 		"collection": s = CollectionScreen.new()
@@ -236,7 +274,11 @@ func _first_focusable(n: Node) -> Control:
 
 ## Runs a rules action: saves and redraws on success, explains a refusal.
 func act(why: String) -> bool:
-	session.commit(why)
+	if tutorial != null and why == "":
+		tutorial.settle()
+		store_tutorial()
+	else:
+		session.commit(why)
 	if why != "":
 		Sfx.play("ui_error")
 		toast(why.left(1).to_upper() + why.substr(1) + ".")
@@ -248,7 +290,7 @@ func act(why: String) -> bool:
 
 ## Sounds for what an action led to: credits banked, a floor or a run ending.
 func _play_changes() -> void:
-	var r: RunState = session.run
+	var r: RunState = run()
 	if r == null:
 		return
 	if r.total_banked > _heard_banked:
@@ -279,28 +321,41 @@ func toast(text: String) -> void:
 # --- Drops -------------------------------------------------------------------
 
 func _on_launch_requested(launch: Dictionary) -> void:
-	if session.run == null or session.run.state != RunState.CHOOSE_ORB or has_overlay() or not _screen is PlayScreen:
+	if run() == null or run().state != RunState.CHOOSE_ORB or is_blocked() or not _screen is PlayScreen:
 		return
 	var id: String = (_screen as PlayScreen).selected
-	if act(session.run.launch(id, launch)):
-		board.start_drop(session.run.spec_for(id))
+	if tutorial != null:
+		tutorial.before_launch()
+	if act(run().launch(id, launch)):
+		board.start_drop(run().spec_for(id))
+
+
+## The player's nudge. A tutorial message may be waiting for a certain one.
+func nudge(way: Vector2) -> void:
+	if run() == null or run().state != RunState.DROPPING or has_overlay():
+		return
+	if tutorial == null or tutorial.nudge(way):
+		board.nudge(way)
 
 
 func _on_drop_finished(result: DropResult) -> void:
-	if session.run == null or session.run.state != RunState.DROPPING:
+	if run() == null or run().state != RunState.DROPPING:
 		return
-	var why: String = session.run.resolve(result)
+	var why: String = run().resolve(result)
 	if why != "":
 		push_error("The board sent an unusable result: " + why)
 		# The orb must not be lost to our own fault.
 		var safe: DropResult = DropResult.new()
-		safe.drop_id = int(session.run.drop["drop_id"])
-		safe.orb_id = session.run.drop["orb_id"]
+		safe.drop_id = int(run().drop["drop_id"])
+		safe.orb_id = run().drop["orb_id"]
 		safe.outcome = DropResult.ABORTED
-		session.run.resolve(safe)
+		run().resolve(safe)
 	# Settled and saved at once, so leaving now cannot change the outcome. The
 	# board stays up for a moment so that the player sees how it ended.
-	session.commit("")
+	if tutorial != null:
+		store_tutorial()
+	else:
+		session.commit("")
 	if board.linger_s <= 0.0:
 		_show_settled()
 		return
@@ -310,9 +365,83 @@ func _on_drop_finished(result: DropResult) -> void:
 
 
 func _show_settled() -> void:
-	if session.run != null and _page == "run":
+	if run() != null and _page == "run":
+		if tutorial != null and run().state != RunState.DROPPING:
+			tutorial.settle()
+			store_tutorial()
 		_play_changes()
 		refresh()
+
+
+# --- Tutorial ----------------------------------------------------------------
+
+## Starts the tutorial, or goes on with one that was left halfway.
+func open_tutorial() -> void:
+	close_all_overlays()
+	tutorial = Tutorial.make(self, session.profile.tutorial_saved)
+	_coach.add_child(tutorial)
+	store_tutorial()
+	go("run")
+
+
+## Written next to the player's run, which stays as it is.
+func store_tutorial() -> void:
+	session.profile.tutorial_saved = tutorial.practice.to_dict()
+	session.save()
+
+
+func _close_tutorial() -> void:
+	board.cancel_drop()
+	board.set_paused(false)
+	_coach.remove_child(tutorial)
+	tutorial.queue_free()
+	tutorial = null
+
+
+func _end_tutorial() -> void:
+	close_all_overlays()
+	_close_tutorial()
+	session.profile.tutorial_done = true
+	session.profile.tutorial_saved = {}
+	session.save()
+
+
+func ask_skip_tutorial() -> void:
+	confirm("Skip the tutorial?", "You can play it any time from the title screen.", "Skip it", func() -> void:
+		_end_tutorial()
+		go("title" if session.run != null else "loadout"), "Keep going")
+
+
+func finish_tutorial() -> void:
+	if tutorial == null or has_overlay():
+		return
+	var again: bool = session.run != null
+	mark_seen("aim")
+	open_overlay("You're ready", func(col: VBoxContainer) -> void:
+		col.add_child(UiKit.label("Aim, land in the chute, then bank or risk. Reach each floor's target to go on.", 28, UiKit.IVORY, true))
+		col.add_child(UiKit.label("From here it counts: an orb the furnace gets is gone. Nothing from practice carries over.", 26, UiKit.MUTED, true))
+		col.add_child(UiKit.primary(UiKit.button("Continue my run" if again else "Start my first run" if session.profile.runs_started == 0 else "Start a run", func() -> void:
+			_end_tutorial()
+			go("run" if again else "loadout"), "StartReal")))
+		col.add_child(UiKit.button("Go to the title screen", func() -> void:
+			_end_tutorial()
+			go("title"), "ToTitle")), func() -> void: pass)
+
+
+func _offer_tutorial() -> void:
+	open_overlay("New: a short tutorial", func(col: VBoxContainer) -> void:
+		var text: String = "Learn the game by playing for a few minutes. Practice costs you nothing."
+		if session.run != null:
+			text += " Your unfinished run will be waiting on the title screen."
+		col.add_child(UiKit.label(text, 26, UiKit.IVORY, true))
+		col.add_child(UiKit.primary(UiKit.button("Play the tutorial", open_tutorial, "PlayTutorial")))
+		col.add_child(UiKit.with_sound(UiKit.button("Not now", _turn_down, "NotNow"), "ui_back")), _turn_down)
+
+
+func _turn_down() -> void:
+	close_overlay()
+	session.profile.tutorial_done = true
+	session.save()
 
 
 # --- Overlays ----------------------------------------------------------------
@@ -356,7 +485,11 @@ func close_overlay() -> void:
 		_overlays[-1]["root"].show()
 	else:
 		_screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-		board.set_paused(false)
+		board.set_paused(tutorial != null and tutorial.stops_board())
+		if tutorial != null and tutorial.holds():
+			tutorial.show()
+			tutorial.take_focus()
+			return
 	if is_instance_valid(top["back_to"]) and (top["back_to"] as Control).is_visible_in_tree():
 		_moving_focus = true
 		(top["back_to"] as Control).grab_focus()
@@ -381,16 +514,41 @@ func confirm(title: String, body: String, yes: String, action: Callable, no: Str
 
 
 func open_pause() -> void:
-	var r: RunState = session.run
+	var r: RunState = run()
 	open_overlay("Paused", func(col: VBoxContainer) -> void:
-		if r.state == RunState.DROPPING:
+		if r.state == RunState.DROPPING and tutorial == null:
 			col.add_child(UiKit.label("A drop is in progress. Leaving now loses the orb.", 24, UiKit.RED, true))
 		col.add_child(UiKit.with_sound(UiKit.button("Resume", close_overlay), "ui_back"))
 		col.add_child(UiKit.button("Settings", open_settings))
-		if r.state == RunState.CHOOSE_ORB or r.state == RunState.FLOOR_START:
+		col.add_child(UiKit.button("How to play", open_help, "HowToPlay"))
+		if tutorial != null:
+			col.add_child(UiKit.button("Skip the tutorial", ask_skip_tutorial, "SkipFromPause"))
+		elif r.state == RunState.CHOOSE_ORB or r.state == RunState.FLOOR_START:
 			col.add_child(UiKit.button("Give up this run", ask_abandon, "GiveUp"))
 		col.add_child(UiKit.button("Go to the title screen", leave_to_title, "ToTitle"))
 		col.add_child(UiKit.button("Quit the game", quit_game, "Quit")), close_overlay)
+
+
+func open_help() -> void:
+	open_overlay("How to play", func(col: VBoxContainer) -> void:
+		for row: Array in [
+			["Aim", "Move: %s.  Aim: %s.  Power: %s.  Spin: %s." % [Controls.keys("move", using_pad), Controls.keys("aim", using_pad), Controls.keys("power", using_pad), Controls.keys("spin", using_pad)]],
+			["Drop", "Pegs make the drop worth more. Nudge the orb with %s, %s or %s." % [Controls.keys("nudge_left", using_pad), Controls.keys("nudge_right", using_pad), Controls.keys("nudge_up", using_pad)]],
+			["Land", "The chute saves the orb and pays you. The furnace destroys it. Red risk pegs pay the most but can shatter it."],
+			["Bank or risk", "Bank takes the money. Risk carries the multiplier into that orb's next drop, and you can lose both."],
+			["Target", "Bank enough on each floor before the drops run out, or the run ends."],
+			["Between floors", "Improve the board in the workshop, then leave with your money or go deeper."],
+			["Words", "AC is Assay Credits, the money. Shards are what is left of a lost orb. Wear runs from 0, like new, to 1."],
+		]:
+			var h: HBoxContainer = UiKit.row(24)
+			var name_label: Label = UiKit.label(row[0], 26, UiKit.GOLD)
+			name_label.custom_minimum_size.x = 210
+			var text: Label = UiKit.label(row[1], 24, UiKit.IVORY, true)
+			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(name_label)
+			h.add_child(text)
+			col.add_child(h)
+		col.add_child(UiKit.with_sound(UiKit.button("Back", close_overlay), "ui_back")), close_overlay, 1180)
 
 
 func open_settings() -> void:
@@ -446,7 +604,7 @@ func _volume_row(col: VBoxContainer, key: String, title: String) -> void:
 func ask_abandon() -> void:
 	var fine: int = roundi(session.run.floor_banked * cfg.num("run", "miss_fine"))
 	var carried: int = session.run.carried.size()
-	var body: String = "The run ends as a missed quota. The fine is %s." % UiKit.ac(fine)
+	var body: String = "The run ends as if you missed the target. The fine is %s." % UiKit.ac(fine)
 	if carried > 0:
 		body += " You also lose %d orb%s with risked value." % [carried, "" if carried == 1 else "s"]
 	confirm("Give up this run?", body, "Give up", func() -> void:
@@ -456,14 +614,14 @@ func ask_abandon() -> void:
 
 ## Runs `leave` at once, or after a warning when an orb is in the air.
 func _warn_then(leave: Callable) -> void:
-	if session.run == null or session.run.state != RunState.DROPPING:
+	if tutorial != null or session.run == null or session.run.state != RunState.DROPPING:
 		leave.call()
 		return
 	var o: OwnedOrb = session.run.orb_by_id(session.run.drop["orb_id"])
 	var paid: int = Formulas.shards(cfg, o, "abandoned")
 	confirm("Leave during a drop?",
-			"This drop already counts. If you leave now, your %s orb (worth %s) is lost for good, with everything it carries. You get %d shards for it." \
-			% [cfg.section("materials")[o.material]["name"], UiKit.ac(o.value), paid],
+			"This drop already counts. If you leave now, your %s orb (worth %s) is lost for good, with everything it carries.%s" \
+			% [cfg.section("materials")[o.material]["name"], UiKit.ac(o.value), " You get %d shards for it." % paid if paid > 0 else ""],
 			"Leave and lose the orb", func() -> void:
 				board.cancel_drop()
 				session.commit(session.run.resolve_interrupted())
@@ -473,6 +631,9 @@ func _warn_then(leave: Callable) -> void:
 func leave_to_title() -> void:
 	_warn_then(func() -> void:
 		close_all_overlays()
+		if tutorial != null:
+			store_tutorial()
+			_close_tutorial()
 		go("title"))
 
 

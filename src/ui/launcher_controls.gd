@@ -157,6 +157,7 @@ func _place() -> void:
 	for i: int in 9:
 		crossed = crossed or _panel.get_rect().has_point(here.lerp(tip, i / 8.0))
 	_panel.modulate.a = 0.45 if crossed else 1.0
+	_aim.visible = not crossed
 
 
 func _tip() -> Vector2:
@@ -175,7 +176,7 @@ func _draw() -> void:
 		draw_line(here + off, tip - way * 20.0 + off, Color(UiKit.GOLD, 0.75), 3.0, true)
 	var across: Vector2 = way.orthogonal()
 	draw_colored_polygon([tip + way * 12.0, tip - way * 20.0 + across * 17.0, tip - way * 20.0 - across * 17.0], UiKit.GOLD)
-	if not app.needs_aim_hint():
+	if not app.needs_aim_hint() or app.tutorial != null:
 		return
 	var wave: float = 1.0 if app.settings.reduced_motion else 0.5 + 0.5 * sin(_time / PULSE * TAU)
 	for c: Vector2 in [_left.position + _left.size * 0.5, _right.position + _right.size * 0.5, tip]:

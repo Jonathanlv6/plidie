@@ -23,3 +23,5 @@ var base_yield: float = 0.0
 var start_mult: float = 1.0
 ## Aim, power, spin and so on, as the board supplied them at launch.
 var launch: Dictionary = {}
+## Changes to the board's own floor numbers, such as an easier chute for practice.
+var floor_changes: Dictionary = {}

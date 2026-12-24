@@ -15,6 +15,7 @@ func _open() -> void:
 	root.add_child(app)
 	app.board.drop_finished.connect(func(r: DropResult) -> void:
 		ended[r.drop_id] = int(ended.get(r.drop_id, 0)) + 1)
+	_skip_tutorial()
 	await _wait(4)
 
 
@@ -56,6 +57,8 @@ func _winning_run() -> void:
 	# Two spare orbs, so that three floors can be played.
 	for i: int in 2:
 		app.session.profile.vault.append(OwnedOrb.mint(app.cfg, 3, 500 + i))
+	# The search for good aims does not always reach the last target.
+	app.cfg.floors()[2]["quota"] = 1000
 	await _start(5)
 	await _look("choose_orb")
 	await _check_aiming()

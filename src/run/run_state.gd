@@ -157,6 +157,7 @@ func spec_for(orb_id: String) -> DropSpec:
 	s.fuse_s = float(floor_data()["fuse_s"])
 	s.chute_width = float(floor_data()["chute_width"])
 	s.nudges = cfg.whole("run", "nudges")
+	s.floor_changes = floor_data().get("board", {})
 	if carried.has(orb_id) and relics.has("double_ledger"):
 		s.nudges += int(cfg.section("relics")["double_ledger"]["risk_nudges"])
 	s.sockets = sockets.duplicate()
