@@ -44,6 +44,11 @@ func start_drop(_spec: DropSpec) -> void:
 	push_error("start_drop is not implemented")
 
 
+## Why this item would do nothing right now, or "".
+func item_block(_id: String) -> String:
+	return ""
+
+
 func use_consumable(_id: String, _numbers: Dictionary) -> void:
 	pass
 

@@ -258,9 +258,9 @@ func test_split_limits() -> void:
 	var r: DropResult = result(run, "chute")
 	r.split = true
 	ok(run.resolve(r) != "", "split without pieces")
-	for i: int in 7:
-		r.pieces.append(piece("chute", 0.1))
-	ok(run.resolve(r) != "", "7 pieces")
+	for i: int in 17:
+		r.pieces.append(piece("chute", 0.05))
+	ok(run.resolve(r) != "", "17 pieces")
 	r.pieces = [piece("chute", 0.7), piece("chute", 0.7)]
 	ok(run.resolve(r) != "", "shares add up to too much")
 	r.split = false

@@ -205,6 +205,10 @@ func _use(id: String) -> void:
 	var r: RunState = app.run()
 	if r.state != RunState.DROPPING:
 		return
+	var useless: String = app.board.item_block(id)
+	if useless != "":
+		app.toast(useless.left(1).to_upper() + useless.substr(1) + ".")
+		return
 	var why: String = r.use_in_drop(id)
 	app.session.commit(why)
 	if why != "":

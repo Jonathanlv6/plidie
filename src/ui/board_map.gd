@@ -15,7 +15,8 @@ const SPOT: float = 1.8
 ## Element ids that have a place on the map.
 static func places() -> Dictionary:
 	var out: Dictionary = {}
-	for e: Dictionary in GameData.board(BoardAdapter.BOARD)["elements"]:
+	var data: Dictionary = GameData.board(BoardAdapter.BOARD)
+	for e: Dictionary in data["elements"] + data["studs"]:
 		if e.has("x"):
 			out[e["id"]] = Vector2(e["x"], e["y"])
 	return out
@@ -32,7 +33,9 @@ static func make(sockets: Dictionary, blocked: Dictionary, risk_pegs: int) -> Bo
 	for id: String in (data["risk_slots"] as Array).slice(0, risk_pegs):
 		types[id] = "risk_peg"
 	var art: BoardArt = BoardArt.new()
-	art.setup(data, types)
+	var shown: Dictionary = data.duplicate()
+	shown["elements"] = data["elements"] + data["studs"]
+	art.setup(shown, types)
 	art.set_launcher(0.0, 0.0, 0.0, false)
 	art.scale = Vector2.ONE * SCALE / BoardArt.PX
 	art.position = -VIEW.position * SCALE
@@ -42,11 +45,11 @@ static func make(sockets: Dictionary, blocked: Dictionary, risk_pegs: int) -> Bo
 	var at: Dictionary = places()
 	for id: String in sockets:
 		if at.has(id):
-			m._add_spot(id, (at[id] - VIEW.position) * SCALE, blocked.has(id))
+			m._add_spot(id, (at[id] - VIEW.position) * SCALE, blocked.has(id), sockets[id] == "")
 	return m
 
 
-func _add_spot(id: String, at: Vector2, block: bool) -> void:
+func _add_spot(id: String, at: Vector2, block: bool, empty: bool) -> void:
 	var b: Button = UiKit.button("", func() -> void: picked.emit(id), id, "blocked" if block else "")
 	UiKit.with_sound(b, "ui_buy")
 	b.custom_minimum_size = Vector2.ONE * SPOT * SCALE
@@ -65,6 +68,13 @@ func _add_spot(id: String, at: Vector2, block: bool) -> void:
 		else:
 			b.grab_focus())
 	add_child(b)
+	if empty:
+		var hole: Panel = Panel.new()
+		hole.size = Vector2.ONE * 20.0
+		hole.position = b.size * 0.5 - hole.size * 0.5
+		hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hole.add_theme_stylebox_override("panel", UiKit.box(UiKit.VAULT, UiKit.BRASS, 3, 0, 10))
+		b.add_child(hole)
 
 
 static func _ring(color: Color, width: int) -> StyleBoxFlat:

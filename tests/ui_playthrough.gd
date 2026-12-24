@@ -21,16 +21,7 @@ func _initialize() -> void:
 
 
 func _play() -> void:
-	save_path = "user://ui-test-%d-save.json" % OS.get_process_id()
-	settings_path = "user://ui-test-%d-settings.cfg" % OS.get_process_id()
-	_clean_up()
-	if root.get_node_or_null("Audio") == null and not OS.has_environment("NO_AUDIO"):
-		var stand_in: Node = AudioStandIn.new()
-		stand_in.name = "Audio"
-		root.add_child(stand_in)
-		heard = stand_in.heard
-	folder = "res://build/shots/%dx%d/" % [root.size.x, root.size.y]
-	DirAccess.make_dir_recursive_absolute(folder)
+	_set_up("")
 	await _open()
 	await _look("title")
 	await _press("Settings")
@@ -189,6 +180,19 @@ func _play() -> void:
 		print("  ", p)
 	_clean_up()
 	quit(0 if problems.is_empty() else 1)
+
+
+func _set_up(kind: String) -> void:
+	save_path = "user://ui-test-%d-save.json" % OS.get_process_id()
+	settings_path = "user://ui-test-%d-settings.cfg" % OS.get_process_id()
+	_clean_up()
+	if root.get_node_or_null("Audio") == null and not OS.has_environment("NO_AUDIO"):
+		var stand_in: Node = AudioStandIn.new()
+		stand_in.name = "Audio"
+		root.add_child(stand_in)
+		heard = stand_in.heard
+	folder = "res://build/shots/%s%dx%d/" % [kind + "-" if kind != "" else "", root.size.x, root.size.y]
+	DirAccess.make_dir_recursive_absolute(folder)
 
 
 func _clean_up() -> void:

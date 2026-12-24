@@ -15,6 +15,8 @@ var sockets: Dictionary = {}
 var pegs: Dictionary = {}
 var preview_bounces: int = 1
 var absorb_shatters: int = 0
+## Added to the multiplier of every risk peg.
+var risk_bonus: float = 0.0
 ## More than usual hangs on this drop: it carries value, or it is the last one.
 var high_stakes: bool = false
 var base_yield: float = 0.0

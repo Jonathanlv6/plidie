@@ -2,7 +2,6 @@ class_name StageBoard
 extends BoardAdapter
 ## The real board: joins the run rules to BoardStage.
 
-const PEG_SWAP_ONLY: Array[String] = ["peg_swap"]
 ## The cabinet with its frame, in D.
 const VIEW: Rect2 = Rect2(-2, -2, 24, 34)
 ## Seconds the last moment of a drop stays on screen.
@@ -17,7 +16,6 @@ var stage: BoardStage = BoardStage.new()
 var _spec: DropSpec
 var _active: bool = false
 var _paused: bool = false
-var _survived: int = 0
 
 
 func _init(config: RulesConfig) -> void:
@@ -26,7 +24,6 @@ func _init(config: RulesConfig) -> void:
 	# The art uses z from -20 to 50, so lift all of it above the screen behind.
 	stage.z_index = 30
 	add_child(stage)
-	stage.board_event.connect(_on_event)
 	stage.drop_updated.connect(func(live: Dictionary) -> void:
 		if _active:
 			live_changed.emit(live))
@@ -44,10 +41,10 @@ func _fit() -> void:
 # --- What the rules ask ------------------------------------------------------
 
 func capabilities() -> Array[String]:
-	return PEG_SWAP_ONLY
+	return ALL_CAPABILITIES
 
 
-## Every ordinary peg. The slots the floors fill with risk pegs are the
+## Every ordinary peg, and the open studs. The slots the floors fill with risk pegs are the
 ## cabinet's own and stay as they are.
 func sockets() -> Dictionary:
 	var out: Dictionary = {}
@@ -55,6 +52,8 @@ func sockets() -> Dictionary:
 	for e: Dictionary in data["elements"]:
 		if cfg.section("pegs").has(e["type"]) and not (data["risk_slots"] as Array).has(e["id"]):
 			out[e["id"]] = e["type"]
+	for e: Dictionary in data["studs"]:
+		out[e["id"]] = ""
 	return out
 
 
@@ -66,10 +65,11 @@ func config_for(spec: DropSpec) -> Dictionary:
 	var changes: Dictionary = {}
 	var first: Dictionary = sockets()
 	for id: String in spec.sockets:
-		if first.has(id) and spec.sockets[id] != "" and spec.sockets[id] != first[id]:
+		if first.has(id) and spec.sockets[id] != first[id]:
 			changes[id] = spec.sockets[id]
 	return {
 		"board": BOARD, "seed": spec.seed, "floor": floor_numbers, "peg_changes": changes, "high_stakes": spec.high_stakes,
+		"risk_bonus": spec.risk_bonus, "absorb_shatters": spec.absorb_shatters, "preview_bounces": spec.preview_bounces,
 		"orb": {
 			"id": spec.orb["id"], "material": spec.orb["material"], "finish": spec.orb["finish"],
 			"pattern_seed": int(spec.orb["pattern_seed"]), "float": float(spec.orb["float"]),
@@ -94,7 +94,6 @@ func start_drop(spec: DropSpec) -> void:
 	_spec = spec
 	if not spec.launch.is_empty():
 		set_aim(spec.launch)
-	_survived = 0
 	_active = true
 	if not stage.launch():
 		push_error("The board did not launch")
@@ -105,14 +104,29 @@ func nudge(direction: Vector2) -> void:
 		stage.nudge(BoardSim.Nudge.LEFT if direction.x < 0.0 else BoardSim.Nudge.RIGHT if direction.x > 0.0 else BoardSim.Nudge.UP)
 
 
+func item_block(id: String) -> String:
+	if id == "cryo" and stage.sim.fuse_extended >= roundi(float(GameData.tuning()["fuse_extension_max"]) * BoardSim.TICKS):
+		return "the fuse can't be slowed any more in this drop"
+	return ""
+
+
+func use_consumable(id: String, numbers: Dictionary) -> void:
+	if not _active:
+		return
+	match id:
+		"cryo": stage.command("fuse", float(numbers["fuse_s"]))
+		"overcharge": stage.command("nudges", int(numbers["nudges"]))
+		"tether": stage.command("abort")
+
+
 func set_paused(paused: bool) -> void:
 	_paused = paused
-	stage.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+	stage.paused = paused
 
 
 func cancel_drop() -> void:
 	_active = false
-	stage.mode = BoardStage.Mode.EMPTY
+	stage.cancel()
 
 
 func set_comfort(screen_shake: bool, reduced_motion: bool) -> void:
@@ -177,24 +191,18 @@ func _gui_input(event: InputEvent) -> void:
 
 # --- What the board reports --------------------------------------------------
 
-func _on_event(event: Dictionary) -> void:
-	if _active and event["type"] == "risk_survived":
-		_survived += 1
-
-
 func _on_finished(result: Dictionary) -> void:
 	if not _active:
 		return
 	_active = false
-	drop_finished.emit(to_result(result, _spec.drop_id, _survived))
+	drop_finished.emit(to_result(result, _spec.drop_id))
 
 
-static func to_result(r: Dictionary, drop_id: int, survived: int) -> DropResult:
+static func to_result(r: Dictionary, drop_id: int) -> DropResult:
 	var out: DropResult = _numbers(r)
 	out.drop_id = drop_id
 	out.orb_id = r["orb_id"]
 	out.duration = r["duration"]
-	out.risk_pegs_survived = survived
 	out.split = r["split"]
 	for p: Dictionary in r["pieces"]:
 		var piece: DropResult = _numbers(p)
@@ -213,5 +221,6 @@ static func _numbers(r: Dictionary) -> DropResult:
 	out.comp_mult = r["comp_mult"]
 	out.chute_mult = r["chute_mult"]
 	out.peg_hits = r["peg_hits"]
+	out.risk_pegs_survived = r["risk_pegs_survived"]
 	out.miss_distance_mm = r["miss_distance_mm"]
 	return out

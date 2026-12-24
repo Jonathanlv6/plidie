@@ -149,6 +149,7 @@ func spec_for(orb_id: String) -> DropSpec:
 	s.pegs = effective_pegs()
 	if relics.has("vernier"):
 		s.preview_bounces = int(cfg.section("relics")["vernier"]["preview_bounces"])
+	s.risk_bonus = risk_bonus
 	s.absorb_shatters = int(cfg.section("consumables")["foam"]["absorb"]) if foam_armed else 0
 	s.base_yield = Formulas.base_yield(cfg, o.value)
 	s.start_mult = start_mult(orb_id)
