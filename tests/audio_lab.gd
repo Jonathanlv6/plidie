@@ -95,6 +95,10 @@ func _run() -> void:
 	for k: String in audio.stats:
 		audio.stats[k] = 0
 	recording = true
+	# A little lead-in before the launch. The paused board keeps the chute where the plan needs it.
+	stage.paused = true
+	await wait(0.5)
+	stage.paused = false
 	var clock: int = stage.config.clock
 	# Same frame as the plan, so the chute is exactly where the rehearsal had it.
 	stage.set_aim(aim[0], aim[1], aim[2], 0.0)

@@ -36,6 +36,7 @@ extends Resource
 @export var game_events := {}          ## Simulation event type -> sound.
 @export var calm := {}                 ## Sound -> its calm replacement.
 @export var sequences := {}            ## Name -> [[seconds, sound], ...]. {tier} is filled in.
+@export var after_bank := PackedStringArray()       ## Result sounds that wait for a cash-in to finish.
 @export var payout_tiers := PackedInt32Array()      ## Payouts where tiers 2, 3 and 4 begin.
 @export var coin_rattle_tier := 3
 

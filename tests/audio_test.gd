@@ -7,7 +7,7 @@ class Stage extends Node2D:
 	signal impact(event: Dictionary)
 	signal board_event(event: Dictionary)
 
-const EVENT_TYPES := ["launch", "score", "chucker", "tulip_catch", "tulip_eject", "risk_survived", "shatter", "crack", "cleave", "orb_hit", "nudge", "fuse", "chute", "bypass", "furnace", "stall_puff", "stall_flush", "overload_vent", "finished", "slowmo", "impact"]
+const EVENT_TYPES := ["launch", "score", "chucker", "tulip_catch", "tulip_eject", "risk_survived", "shatter", "crack", "cleave", "orb_hit", "nudge", "fuse", "chute", "bypass", "furnace", "stall_puff", "stall_flush", "overload_vent", "finished", "slowmo", "impact", "fuse_extended", "nudges_added", "shatter_absorbed", "aborted"]
 const SURFACE_OF := {"pin": "brass", "mult_peg": "bronze", "bumper": "bumper"}
 
 var audio: Node
@@ -193,6 +193,36 @@ func _run() -> void:
 		for m in re.search_all(FileAccess.get_file_as_string(f)):
 			known[m.get_string(1)] = true
 	check(known.size() == EVENT_TYPES.size() and EVENT_TYPES.all(func(t: String) -> bool: return known.has(t)), "the board sends the %d event types the audio was written for" % EVENT_TYPES.size())
+	# An aborted drop, mid-alarm and mid-slow-motion.
+	stage.board_event.emit({"type": "launch", "orb": 0, "x": 9.0, "y": 1.0, "speed": 20.0})
+	stage.board_event.emit({"type": "fuse", "state": 3})
+	stage.board_event.emit({"type": "slowmo", "on": true})
+	audio.set_charge(0.5)
+	await wait(0.4)
+	stage.board_event.emit({"type": "aborted", "orb": 0, "x": 9.0, "y": 9.0})
+	check(not audio.is_slowmo() and not audio._loops["charge"].playing and audio._klaxon_rate == 0.0 and audio._draft_target == 0.0 and audio._stem_target.heat == 0.0 and audio._stem_target.flight == 0.0,
+		"an aborted drop stops charge, furnace and slow motion")
+	for t in ["fuse_extended", "nudges_added", "shatter_absorbed"]:
+		var heard: Array[String] = []
+		var listen := func(s: String, _x: float) -> void: heard.append(s)
+		audio.sound_played.connect(listen)
+		stage.board_event.emit({"type": t, "orb": 0, "x": 5.0, "y": 5.0})
+		audio.sound_played.disconnect(listen)
+		check(heard.size() >= 1, "%s plays %s" % [t, heard])
+	# The app removes and re-adds the board while a drop is running.
+	stage.board_event.emit({"type": "launch", "orb": 0, "x": 9.0, "y": 1.0, "speed": 20.0})
+	root.remove_child(stage)
+	root.add_child(stage)
+	await wait(0.1)
+	check(audio._stage == stage and audio._in_drop and audio._track == "game", "moving the board to a new screen does not cut the drop or the music")
+	stage.board_event.emit({"type": "finished"})
+	audio.bank(300.0)
+	audio.play("floor_cleared")
+	check(audio._queue.any(func(q: Dictionary) -> bool: return q.sound == "floor_cleared"), "a result sound waits for the bank bells")
+	await wait(1.2)
+	audio.set_volume("SFX", 0.5)
+	check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Chimes")) + 7.02) < 0.1, "the effects volume also turns down the chimes")
+	audio.set_volume("SFX", 1.0)
 	audio.calm_mode = true
 	audio.play("shatter")
 	check(audio._oneshots.any(func(p: AudioStreamPlayer) -> bool: return p.playing and p.stream in audio._streams["calm_shatter"]), "calm option swaps the shatter")

@@ -120,6 +120,10 @@ game_events = {
 "chucker": "chucker",
 "tulip_catch": "tulip_catch",
 "tulip_eject": "tulip_eject",
+"fuse_extended": "lever",
+"nudges_added": "air_puff",
+"shatter_absorbed": "@absorbed",
+"aborted": "tulip_eject",
 "chute": "hopper",
 "bypass": "hopper",
 "stall_puff": "air_puff",
@@ -133,10 +137,12 @@ calm = {
 }
 sequences = {
 "bank": [[0.0, "lever"], [0.16, "kaching_{tier}"], [0.44, "split_flap"], [0.84, "receipt"]],
+"absorbed": [[0.0, "glass_creak"], [0.08, "lever"]],
 "reveal": [[0.25, "reveal"]],
 "loss_shatter": [[0.0, "shatter"], [0.55, "shard"]],
 "loss_furnace": [[0.0, "whoosh"], [0.85, "grate"]]
 }
+after_bank = PackedStringArray("floor_cleared", "run_won", "run_lost")
 payout_tiers = PackedInt32Array(200, 600, 1500)
 coin_rattle_tier = 3
 fuse_levels = {

@@ -49,6 +49,9 @@ var _slowmo_players: Array[AudioStreamPlayer] = []
 var _now := 0.0                        ## Real milliseconds, advanced once a frame.
 var _stage: Object
 var _in_drop := false
+var _own_track := false                ## The board started the music, not the menus.
+var _fuse_state := 0
+var _bank_until := 0.0
 var _warned := {}
 
 ## Counters for tests and tuning.
@@ -72,22 +75,25 @@ func _ready() -> void:
 func connect_stage(stage: Object) -> void:
 	if stage == null or not (stage.has_signal("impact") and stage.has_signal("board_event")):
 		return
+	_stage = stage
 	if stage.is_connected("impact", on_impact):
 		return
 	stage.connect("impact", on_impact)
 	stage.connect("board_event", on_board_event)
-	_stage = stage
 	if _track == "":
 		set_track("game")
+		_own_track = true
 	if stage is Node:
-		stage.tree_exiting.connect(_on_stage_left.bind(stage))
+		stage.tree_exited.connect(_on_stage_left.bind(stage), CONNECT_DEFERRED)
 
-func _on_stage_left(stage: Object) -> void:
-	if stage != _stage:
+## The app takes the board out and puts it straight back when it redraws a screen.
+## That is why this runs deferred and looks again.
+func _on_stage_left(stage: Variant) -> void:
+	if is_instance_valid(stage) and (stage != _stage or stage.is_inside_tree()):
 		return
 	_stage = null
 	end_drop()
-	if _track == "game":
+	if _own_track:
 		set_track("")
 
 ## Unknown materials and surfaces fall back to brass.
@@ -101,7 +107,7 @@ func on_impact(e: Dictionary) -> void:
 ## A "chute" event plays the orb landing. The bells need the payout: call bank().
 func on_board_event(e: Dictionary) -> void:
 	var x := float(e.get("x", NAN))
-	if e.get("type", "") in ["chute", "bypass", "furnace", "shatter"]:
+	if e.get("type", "") in ["chute", "bypass", "furnace", "shatter", "aborted"]:
 		end_slowmo()          # the outcome lands at full level
 	match str(e.get("type", "")):
 		"impact":
@@ -119,6 +125,9 @@ func on_board_event(e: Dictionary) -> void:
 				start_slowmo()
 			else:
 				end_slowmo()
+		"aborted":
+			end_drop()
+			play(config.game_events["aborted"], x)
 		"finished":
 			end_drop()
 		var type:
@@ -192,6 +201,9 @@ func _chime(hits: int, x: float) -> bool:
 func play(sound: String, x := NAN, extra_db := 0.0) -> AudioStreamPlayer:
 	if calm_mode:
 		sound = config.calm.get(sound, sound)
+	if sound in config.after_bank and _now < _bank_until:
+		_queue.append({"at": _bank_until, "sound": sound, "x": x})      # let the bells finish first
+		return null
 	if not config.sounds.has(sound):
 		_warn_once("Audio: no sound named '%s'" % sound)
 		return null
@@ -220,6 +232,7 @@ func payout_tier(payout: float) -> int:
 func bank(payout: float, x := NAN) -> void:
 	end_slowmo()
 	var tier := payout_tier(payout)
+	_bank_until = _now + 1000.0
 	play_sequence("bank", x, tier)
 	if tier >= config.coin_rattle_tier:
 		_queue.append({"at": _now + 320.0, "sound": "coins", "x": x})
@@ -245,6 +258,7 @@ func set_charge(amount: float) -> void:
 
 ## "hub", "game" or "" for none.
 func set_track(track: String) -> void:
+	_own_track = false
 	if track == _track:
 		return
 	_track = track
@@ -271,12 +285,14 @@ func set_fuse(state: int) -> void:
 	if f.klaxon > 0.0 and _klaxon_rate <= 0.0:
 		_klaxon_next = _now
 	_klaxon_rate = f.klaxon
-	if f.has("enter"):
+	if f.has("enter") and state > _fuse_state:      # an added fuse can step it back
 		play(f.enter)
+	_fuse_state = state
 
 ## Call when the last orb is done.
 func end_drop() -> void:
 	_in_drop = false
+	stop_loop("charge")
 	set_flight(false)
 	set_fuse(0)
 	end_slowmo()
@@ -305,18 +321,21 @@ func is_slowmo() -> bool:
 # --- Settings ----------------------------------------------------------------------------
 
 ## bus is Master, Music, SFX, Chimes, Ambience or UI. volume is 0 to 1.
+## SFX also sets the chimes. To set those apart, set Chimes afterwards.
 func set_volume(bus: String, volume: float) -> void:
 	_user_db[bus] = linear_to_db(maxf(volume, 0.0001))
 	_muted[bus] = volume <= 0.001
 	if bus == "SFX":
-		_user_db["Focus"] = _user_db["SFX"]
-		_muted["Focus"] = _muted["SFX"]
+		for b in ["Focus", "Chimes"]:
+			_user_db[b] = _user_db["SFX"]
+			_muted[b] = _muted["SFX"]
 	_apply_buses()
 
 func _exit_tree() -> void:
 	for p in find_children("*", "AudioStreamPlayer", false, false):
 		p.stop()
 		p.stream = null
+	OS.delay_msec(60)          # lets the mixer let go, or Godot reports leaks when quitting
 
 # --- Internals -----------------------------------------------------------------------------
 
@@ -332,7 +351,8 @@ func _process(delta: float) -> void:
 	if _slowmo_until > 0 and now >= _slowmo_until:
 		end_slowmo()
 	_run_queue(now)
-	if _klaxon_rate > 0.0 and now >= _klaxon_next:
+	var held: bool = is_instance_valid(_stage) and _stage.get("paused") == true
+	if _klaxon_rate > 0.0 and now >= _klaxon_next and not held:
 		play("klaxon")
 		_klaxon_next = now + 1000.0 / _klaxon_rate
 	_fade_slowmo(dt)
@@ -347,7 +367,7 @@ func _process(delta: float) -> void:
 		p.volume_db = _fade_db(_track_level[t])
 		if was > 0.0 and _track_level[t] == 0.0:
 			p.stop()
-	_draft_level = move_toward(_draft_level, _draft_target, dt / 2.5)
+	_draft_level = move_toward(_draft_level, 0.0 if held else _draft_target, dt / (0.3 if held else 2.5))
 	if _draft_level > 0.0:
 		start_loop("furnace_draft", _fade_db(_draft_level))
 		_loops["furnace_draft"].pitch_scale = lerpf(0.85, 1.25, _draft_level)
