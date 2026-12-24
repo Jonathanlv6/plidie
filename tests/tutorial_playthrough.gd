@@ -294,7 +294,7 @@ func _fail_all() -> void:
 	p.taught.erase("nudge")
 	# The last drop banks too little.
 	app.run().drops_left = 1
-	app.run().floor_data()["quota"] = 5000
+	app.run().terms["targets"][app.run().floor_index] = 5000
 	app.refresh()
 	p.teach("nudge")
 	for i: int in 30:
@@ -313,7 +313,7 @@ func _fail_all() -> void:
 			continue
 		await _do(id)
 	_ok(said.has(Practice.MORE_DROPS + "_pad"), "running out of drops is explained")
-	app.run().floor_data()["quota"] = Practice.TARGET
+	app.run().terms["targets"][app.run().floor_index] = Practice.TARGET
 	p.taught.erase("nudge")
 	# On the second floor, a drop that never touches the new peg.
 	for i: int in 80:

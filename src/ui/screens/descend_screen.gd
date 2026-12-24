@@ -30,14 +30,17 @@ func build() -> void:
 	var b: VBoxContainer = _option(h, UiKit.AMBER)
 	b.add_child(UiKit.heading("Go deeper", 44, UiKit.AMBER))
 	b.add_child(UiKit.number("Floor %d: %s" % [r.floor_index + 2, next["name"]], 40, UiKit.AMBER))
-	b.add_child(UiKit.fact("Target", UiKit.ac(int(next["quota"]))))
-	b.add_child(UiKit.fact("Drops", str(int(next["drops"]))))
+	b.add_child(UiKit.fact("Target", UiKit.ac(r.quota(r.floor_index + 1))))
+	b.add_child(UiKit.fact("Drops", str(r.drops_on(r.floor_index + 1))))
 	b.add_child(UiKit.fact("Time per drop", "%.1f s" % float(next["fuse_s"])))
 	b.add_child(UiKit.label("Your %s stays in the run. Miss the target and you are fined a quarter of what you bank on that floor, and the run ends." % UiKit.ac(r.ledger), 24, UiKit.IVORY, true))
 	b.add_child(UiKit.spacer())
-	if r.hopper.is_empty():
+	var orbs: int = r.hopper.size() + r.free_orbs_due()
+	if r.free_orbs_due() > 0:
+		b.add_child(UiKit.label("Free brass orbs fill you up to %d." % orbs, 24, UiKit.IVORY, true))
+	if orbs == 0:
 		b.add_child(UiKit.label("You have no orbs left to drop.", 24, UiKit.RED))
-	b.add_child(UiKit.button("Go deeper with %d orbs" % r.hopper.size(), func() -> void: app.act(r.descend()), "Descend", "empty" if r.hopper.is_empty() else ""))
+	b.add_child(UiKit.button("Go deeper with %d orbs" % orbs, func() -> void: app.act(r.descend()), "Descend", "empty" if orbs == 0 else ""))
 
 
 func _option(parent: Node, border: Color) -> VBoxContainer:

@@ -19,7 +19,7 @@ func test_floor_numbers() -> void:
 	var want: Array = [[250, 3, 16.0], [650, 3, 14.0], [1600, 3, 12.5]]
 	for i: int in 3:
 		run.floor_index = i
-		eq([run.quota(), int(run.floor_data()["drops"]), float(run.floor_data()["fuse_s"])], want[i], "floor %d" % i)
+		eq([run.quota(), run.drops_on(i), float(run.floor_data()["fuse_s"])], want[i], "floor %d" % i)
 
 
 func test_floor_count_is_configurable() -> void:

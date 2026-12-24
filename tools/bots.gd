@@ -2,7 +2,7 @@ extends SceneTree
 ## Bot play: whole runs through the real rules and the real board, no window.
 ## Use tools/bots.py, which starts several of these and adds up the results.
 ##   tools/gd.sh tools/bots.gd out=FILE bot=beginner runs=100 first=0 seed=1 [targets=40,60,80] [give=ID] [orb=steel:0.2] [never_risk] [no_nudge] [chaser] [rash]
-##   What if: [loaners=5] [drops=4] [wider=0.6] [risk_pegs=0]
+##   What if: [loaners=5] [top_up=5] [drops=4] [wider=0.6] [risk_pegs=0]
 ## Every run starts with the free brass orbs, no credits and nothing owned.
 ##
 ## What each bot does. All stop a floor as soon as its target is met and always go deeper.
@@ -74,6 +74,7 @@ func _init() -> void:
 	# What if: other numbers than the game's, to see what a change would do.
 	if a.has("loaners"):
 		cfg.section("hub")["loaners"] = int(a["loaners"])
+	cfg.section("run")["top_up"] = int(a.get("top_up", cfg.section("run")["top_up"]))
 	for f: Dictionary in cfg.floors():
 		f["drops"] = int(a.get("drops", f["drops"]))
 		f["chute_width"] = float(f["chute_width"]) + float(a.get("wider", "0"))

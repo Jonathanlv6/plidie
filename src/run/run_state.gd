@@ -17,7 +17,13 @@ const STATES: Array[String] = [
 	LOADOUT, FLOOR_START, CHOOSE_ORB, DROPPING, DECISION, FLOOR_RESULT, WORKSHOP, EXTRACT_OR_DESCEND, RUN_WON, RUN_LOST,
 ]
 
+## The rules before runs kept their own. Only for unfinished runs from then.
+const FIRST_TERMS: Dictionary = {"targets": [250, 650, 1600], "drops": [3, 3, 3], "top_up": 0}
+
 var cfg: RulesConfig
+## What the run started with, so that tuning never changes a run halfway: the target
+## and the drops of each floor, and up to how many orbs free ones are added.
+var terms: Dictionary = {"targets": [], "drops": [], "top_up": 0}
 var capabilities: Array[String] = []
 
 var state: String = LOADOUT
@@ -66,6 +72,10 @@ static func create(config: RulesConfig, seed_value: int, caps: Array[String], bo
 	var run: RunState = RunState.new()
 	run.cfg = config
 	run.run_seed = seed_value
+	for f: Dictionary in config.floors():
+		run.terms["targets"].append(int(f["quota"]))
+		run.terms["drops"].append(int(f["drops"]))
+	run.terms["top_up"] = config.whole("run", "top_up")
 	run.capabilities = caps.duplicate()
 	run.sockets = board_sockets.duplicate() if not board_sockets.is_empty() else config.section("board")["sockets"].duplicate()
 	return run
@@ -95,8 +105,17 @@ func floor_data() -> Dictionary:
 	return cfg.floors()[floor_index]
 
 
-func quota() -> int:
-	return int(floor_data()["quota"])
+func quota(on_floor: int = floor_index) -> int:
+	return terms["targets"][on_floor]
+
+
+func drops_on(on_floor: int) -> int:
+	return terms["drops"][on_floor]
+
+
+## Free orbs that join on entering the next floor.
+func free_orbs_due() -> int:
+	return maxi(0, int(terms["top_up"]) - hopper.size())
 
 
 func is_final_floor() -> bool:
@@ -401,7 +420,7 @@ func extract() -> String:
 func descend() -> String:
 	if state != EXTRACT_OR_DESCEND:
 		return _illegal("descend")
-	if hopper.is_empty():
+	if hopper.is_empty() and free_orbs_due() == 0:
 		return "no orbs left to drop"
 	_enter_floor(floor_index + 1)
 	return ""
@@ -421,12 +440,17 @@ func _first_hit_add(peg_hits: int) -> float:
 
 func _enter_floor(index: int) -> void:
 	floor_index = index
-	drops_left = int(floor_data()["drops"])
+	drops_left = drops_on(index)
 	floor_banked = 0
 	losses_this_floor = 0
 	locked.clear()
 	floor_result = {}
 	last_drop = {}
+	var number: int = 1
+	for i: int in free_orbs_due():
+		while (hopper + lost).any(func(o: OwnedOrb) -> bool: return o.id == OwnedOrb.LOANER_PREFIX + str(number)):
+			number += 1
+		hopper.append(OwnedOrb.mint_loaner(cfg, number))
 	state = FLOOR_START
 
 
@@ -545,7 +569,7 @@ func to_dict() -> Dictionary:
 		"hopper": hopper.map(func(o: OwnedOrb) -> Dictionary: return o.to_dict()),
 		"lost": lost.map(func(o: OwnedOrb) -> Dictionary: return o.to_dict()),
 		"locked": locked.duplicate(), "relics": relics.duplicate(), "belt": belt.duplicate(),
-		"foam_armed": foam_armed, "risk_bonus": risk_bonus,
+		"foam_armed": foam_armed, "risk_bonus": risk_bonus, "terms": terms.duplicate(true),
 	}
 	for k: String in _INTS:
 		d[k] = get(k)
@@ -579,6 +603,17 @@ static func from_dict(d: Dictionary, config: RulesConfig) -> RunState:
 				return null
 			typed.append(item)
 		run.set(k, typed)
+	var saved: Variant = d.get("terms", FIRST_TERMS)
+	if not saved is Dictionary or not (saved.get("top_up") is int or saved.get("top_up") is float):
+		return null
+	run.terms["top_up"] = int(saved["top_up"])
+	for k: String in ["targets", "drops"]:
+		if not saved.get(k) is Array or saved[k].size() < config.floor_count():
+			return null
+		for n: Variant in saved[k]:
+			if not (n is int or n is float) or int(n) < 1:
+				return null
+			run.terms[k].append(int(n))
 	var seen: Dictionary = {}
 	for k: String in ["hopper", "lost"]:
 		if not d.get(k) is Array:

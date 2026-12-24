@@ -8,6 +8,7 @@
     ],
     "hopper_min": 3,
     "hopper_max": 5,
+    "top_up": 0,
     "nudges": 2,
     "miss_fine": 0.25
   },

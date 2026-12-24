@@ -25,7 +25,7 @@ def fingerprint():
 
 def play(bot, runs, seed, extra):
     """Each batch is a file in build/bots, so a stopped measurement goes on where it was."""
-    name = "-".join([fingerprint(), bot, str(seed)] + extra).replace(":", "_")
+    name = "-".join([fingerprint(), bot, str(seed)] + extra).replace(":", "_").replace("=", "_")
     folder = os.path.join(ROOT, "build", "bots", name)
     os.makedirs(folder, exist_ok=True)
     files = [os.path.join(folder, "%06d.json" % first) for first in range(0, runs, CHUNK)]

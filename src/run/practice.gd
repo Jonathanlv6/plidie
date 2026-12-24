@@ -50,6 +50,7 @@ static func resume(saved: Dictionary, sockets: Dictionary, capabilities: Array[S
 	var old: RunState = RunState.from_dict(saved["run"], p.cfg)
 	if old == null or old.is_over() or not old.state in [RunState.CHOOSE_ORB, RunState.DECISION, RunState.FLOOR_RESULT, RunState.WORKSHOP]:
 		return p
+	old.terms = p.run.terms
 	p.run = old
 	p.run.fit_sockets(sockets)
 	for item: Variant in saved["taught"]:
@@ -61,6 +62,7 @@ static func _config() -> RulesConfig:
 	var c: RulesConfig = RulesConfig.load_default()
 	var floors: Array = c.floors()
 	floors.resize(2)
+	c.section("run")["top_up"] = 0
 	for f: Dictionary in floors:
 		f["name"] = "Practice"
 		f["quota"] = TARGET
