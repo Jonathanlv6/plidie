@@ -13,7 +13,7 @@ extends RefCounted
 enum Nudge { LEFT, RIGHT, UP }
 enum Fuse { STANDBY, ARMED, WARMING, CRITICAL, LOCKOUT, OVERDRIVE }
 
-const PHYSICS_VERSION := 1   ## Raise this when a change alters any trajectory.
+const PHYSICS_VERSION := 2   ## Raise this when a change alters any trajectory.
 const TICKS := 120
 const SUBSTEPS := 4
 const DT := 1.0 / 120.0
@@ -105,6 +105,7 @@ static func normalise(cfg: Dictionary) -> Dictionary:
 	out.merge(cfg.duplicate(true), true)
 	var orb := {"id": "orb", "material": "brass", "finish": "", "pattern_seed": 0, "float": 0.25}
 	orb.merge(cfg.get("orb", {}), true)
+	out.seed = int(out.seed) & 0xFFFFFFFFFFFF # A replay on disk keeps 53 bits of a number.
 	orb.float = Det.q(clampf(orb.float, 0.0, 1.0))
 	out.orb = orb
 	var fl: Dictionary = GameData.floors()[0].duplicate()
@@ -134,9 +135,15 @@ func launch(x: float, angle_deg: float, speed: float, spin := 0.0) -> void:
 	}
 	launch_params = p
 	var o := Orb.new()
-	o.x = p.x
+	# No launcher is perfect. Without this, an orb dropped dead centre on a peg
+	# bounces straight up and down for ever. It comes from the drop's seed, so
+	# previews and replays have the same wobble. Both parts lean the same way,
+	# so they never cancel out.
+	var wobble_rng := Pcg32.new(int(config.seed), 4)
+	var lean := 1.0 if wobble_rng.next_float() < 0.5 else -1.0
+	o.x = clampf(p.x + lean * T.launch_wobble_x * (0.5 + 0.5 * wobble_rng.next_float()), T.launch_x_min, T.launch_x_max)
 	o.y = T.launch_y
-	var a: float = p.angle * PI / 180.0
+	var a: float = (p.angle + lean * T.launch_wobble_angle * (0.5 + 0.5 * wobble_rng.next_float())) * PI / 180.0
 	o.vx = p.speed * Det.dsin(a)
 	o.vy = p.speed * Det.dcos(a)
 	o.spin = p.spin
