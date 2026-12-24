@@ -11,8 +11,6 @@ const AIM_SPEED: Dictionary = {"x": 7.0, "angle": 60.0, "speed": 14.0, "spin": 3
 const WHEEL_STEP: float = 0.5
 ## Seconds the launcher keeps humming after the power last changed.
 const HUM: float = 0.3
-## Off centre, so that the first drop doesn't bounce straight up and down on one peg.
-const FIRST_AIM: Dictionary = {"x": 7.6, "angle": 15.0, "speed": 12.0, "spin": 0.0}
 ## How far the aim arrow reaches at the lowest and highest power, in D.
 const REACH: Vector2 = Vector2(3.4, 10.0)
 const GRAB: float = 1.3
@@ -32,7 +30,6 @@ func _init(config: RulesConfig) -> void:
 	cfg = config
 	linger_s = LINGER
 	add_child(stage)
-	set_aim(FIRST_AIM)
 	stage.drop_updated.connect(func(live: Dictionary) -> void:
 		if _active:
 			live_changed.emit(live))
@@ -176,6 +173,8 @@ func aim() -> Dictionary:
 	return stage.aim.duplicate()
 
 
+## Only for what the player does: until the first change the board tilts the
+## launcher by itself, a little to either side for each drop.
 func set_aim(to: Dictionary) -> void:
 	var a: Dictionary = stage.aim.duplicate()
 	var power: float = a["speed"]

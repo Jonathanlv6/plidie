@@ -146,6 +146,10 @@ func _place() -> void:
 	_panel.position = Vector2(here.x + gap if _on_right else here.x - gap - _panel.size.x, board.point(Vector2(0, -0.1)).y)
 	var tip: Vector2 = _tip()
 	var side: float = 1.0 if float(board.aim()["angle"]) >= 0.0 else -1.0
+	# Near a wall the label moves to the arrow's other side instead of over its tip.
+	var ahead: float = tip.x + side * (30.0 + _aim.size.x)
+	if ahead < board.point(Vector2.ZERO).x or ahead > board.point(Vector2(20, 0)).x:
+		side = -side
 	_aim.position = tip + Vector2(26.0 if side > 0.0 else -26.0 - _aim.size.x, -_aim.size.y * 0.5)
 	_aim.position.x = clampf(_aim.position.x, board.point(Vector2.ZERO).x, board.point(Vector2(20, 0)).x - _aim.size.x)
 	# Step aside when the arrow points under the gauges.

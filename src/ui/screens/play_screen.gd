@@ -41,6 +41,8 @@ func build() -> void:
 	h.add_child(app.board)
 	if r.state == RunState.CHOOSE_ORB:
 		app.board.prepare(r.spec_for(selected))
+		_aim_start = app.board.aim()
+		_show_aim()
 		if app.board is StageBoard:
 			_launcher = LauncherControls.make(app)
 			app.board.add_child(_launcher)
@@ -147,7 +149,6 @@ func _build_aim(parent: Node) -> void:
 	var c: VBoxContainer = UiKit.card(parent)
 	c.add_theme_constant_override("separation", 6)
 	c.add_child(UiKit.label("Fine tuning", 24, UiKit.MUTED))
-	_aim_start = app.board.aim()
 	var limits: Dictionary = app.board.aim_limits()
 	for row: Array in [["x", "Move", 0.1], ["angle", "Aim", 1.0], ["speed", "Power", 0.25], ["spin", "Spin", 1.0]]:
 		var key: String = row[0]
@@ -170,11 +171,12 @@ func _build_aim(parent: Node) -> void:
 		_sliders[key] = [bar, value]
 		bar.value_changed.connect(func(to: float) -> void: app.board.set_aim({key: to}))
 	app.board.aim_changed.connect(_show_aim)
-	_show_aim()
 
 
 func _show_aim() -> void:
 	var a: Dictionary = app.board.aim()
+	if a.is_empty():
+		return
 	if app.needs_aim_hint() and (absf(a["x"] - _aim_start["x"]) > 0.3 or absf(a["angle"] - _aim_start["angle"]) > 3.0):
 		app.mark_seen("aim")
 		if _hint != null:

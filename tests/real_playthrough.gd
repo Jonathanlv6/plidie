@@ -308,6 +308,12 @@ func _check_ended() -> void:
 func _check_aiming() -> void:
 	var board: StageBoard = app.board
 	var start: Dictionary = board.aim()
+	_ok(absf(start["angle"]) == BoardStage.FIRST_TILT and not _stage()._aim_touched, "the board tilts the launcher until the player aims")
+	app.refresh()
+	await _wait(3)
+	_ok(not _stage()._aim_touched and app.needs_aim_hint(), "building the screen again is not aiming")
+	var slider: HSlider = _top().find_child("aim_angle", true, false)
+	_ok(absf(slider.value - float(start["angle"])) < 0.01, "the slider shows the tilt")
 	for pair: Array in [[KEY_D, "x"], [KEY_E, "angle"], [KEY_W, "speed"], [KEY_C, "spin"]]:
 		var before: float = board.aim()[pair[1]]
 		await _hold(pair[0], 6)
