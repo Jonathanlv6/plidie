@@ -30,6 +30,9 @@ func _play() -> void:
 	print("\n%d checks, %d screens, %d problems" % [checks, visited.size(), problems.size()])
 	for p: String in problems:
 		print("  ", p)
+	# Closed from a screen without a board and from a drop: neither may leak.
+	app.queue_free()
+	await _wait(4)
 	_clean_up()
 	quit(0 if problems.is_empty() else 1)
 
@@ -42,6 +45,8 @@ func _start(count: int) -> void:
 			if not LoadoutScreen.picked.has(o.id):
 				await _press(o.id)
 				break
+	while LoadoutScreen.picked.size() > count:
+		await _press(LoadoutScreen.picked[-1])
 	await _press("Start")
 	await _press("Begin")
 	_at("choose_orb")
@@ -112,7 +117,7 @@ func _workshop(floor_number: int) -> void:
 	await _key(KEY_RIGHT)
 	_ok(root.gui_get_focus_owner().name == "a4", "arrow right goes from a3 to a4, got %s" % root.gui_get_focus_owner().name)
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_ok(String(root.gui_get_focus_owner().name).left(1) in ["b", "c"], "D-pad down goes to the next row, got %s" % root.gui_get_focus_owner().name)
+	_ok(String(root.gui_get_focus_owner().name).left(1) in ["b", "c", "d"], "D-pad down goes to a lower row, got %s" % root.gui_get_focus_owner().name)
 	var spot: Control = _top().find_child("s1", true, false)
 	await _mouse(spot.get_global_rect().get_center(), 0, MOUSE_BUTTON_NONE)
 	_ok(root.gui_get_focus_owner() == spot, "hovering a stud highlights it")
@@ -129,6 +134,13 @@ func _workshop(floor_number: int) -> void:
 
 func _losing_run() -> void:
 	await _start(3)
+	# The run's seed decides the risk pegs, so look for a drop that shatters.
+	var tries: int = 0
+	_stage().paused = true
+	while _find("shattered", 40).is_empty() and tries < 60:
+		tries += 1
+		app.run().run_seed += 1
+		app.refresh()
 	await _drop_for("shattered", "shatter")
 	_ok(app.run().hopper.size() == 2, "a shattered orb is gone")
 	_at("choose_orb")
@@ -193,13 +205,13 @@ func _seconds(s: float) -> void:
 
 
 ## Simulates many aims for the coming drop with the board's clock held still.
-func _find(want: String) -> Dictionary:
+func _find(want: String, most: int = 1500) -> Dictionary:
 	var run: RunState = app.run()
 	var spec: DropSpec = run.spec_for((app._screen as PlayScreen).selected)
 	var config: Dictionary = (app.board as StageBoard).config_for(spec)
 	config["clock"] = int(_stage()._clock)
 	var best: Dictionary = {}
-	for i: int in 1500:
+	for i: int in most:
 		var aim: Dictionary = {
 			"x": rng.randf_range(2.0, 18.0), "angle": rng.randf_range(-70.0, 70.0),
 			"speed": rng.randf_range(5.0, 36.0), "spin": rng.randf_range(-36.0, 36.0),
@@ -238,7 +250,9 @@ func _drop_for(want: String, title: String, wait: bool = true) -> Dictionary:
 	var id: int = await _launch(plan["aim"])
 	_stage().paused = false
 	if title != "" and not visited.has(title):
-		await _seconds(4.0)
+		var until: int = Time.get_ticks_msec() + 1300
+		while app.run().state == RunState.DROPPING and Time.get_ticks_msec() < until:
+			await process_frame
 		if app.run().state == RunState.DROPPING:
 			app.board.set_paused(true)
 			await _look(title)
@@ -271,9 +285,10 @@ func _bank() -> void:
 	var amount: int = run.decision["bank"]
 	var ledger: int = run.ledger
 	var banked: int = run.floor_banked
+	var fined: int = run.total_fined
 	_ok((_top().find_child("Bank", true, false) as Button).text == "Bank " + UiKit.ac(amount), "the button shows the amount")
 	await _press("Bank")
-	_ok(run.ledger == ledger + amount and run.floor_banked == banked + amount, "exactly that much was banked")
+	_ok(run.ledger == ledger + amount - (run.total_fined - fined) and run.floor_banked == banked + amount, "exactly that much was banked")
 	var shown: Array[String] = []
 	var all: Array[Control] = []
 	_all(app._screen, all)

@@ -131,19 +131,6 @@ func _place(mode: String, index: int) -> void:
 			note.text = blocked.get(socket, "")
 		map.looked_at.connect(look)
 		map.picked.connect(choose)
-		# Studs the board data gives no place to.
-		var places: Dictionary = BoardMap.places()
-		var loose: GridContainer = GridContainer.new()
-		loose.columns = 4
-		for socket: String in r.sockets:
-			if not places.has(socket):
-				var b: Button = UiKit.with_sound(UiKit.button(socket.to_upper(), choose.bind(socket), socket, blocked.get(socket, "")), "ui_buy")
-				b.custom_minimum_size.x = 100
-				b.focus_entered.connect(look.bind(socket))
-				loose.add_child(b)
-		if loose.get_child_count() > 0:
-			side.add_child(UiKit.label("Open studs", 24, UiKit.MUTED))
-			side.add_child(loose)
 		side.add_child(UiKit.spacer())
 		side.add_child(UiKit.label("The map shows the next floor. Its red risk pegs belong to the cabinet and can't be changed.", 22, UiKit.MUTED, true))
 		side.add_child(UiKit.with_sound(UiKit.button("Cancel", app.close_overlay), "ui_back"))

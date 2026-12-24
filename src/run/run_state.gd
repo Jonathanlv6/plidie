@@ -71,6 +71,20 @@ static func create(config: RulesConfig, seed_value: int, caps: Array[String], bo
 	return run
 
 
+## Matches a saved run to the board's own list of sockets. Keeps the pegs of
+## sockets that still exist. True if anything changed.
+func fit_sockets(board_sockets: Dictionary) -> bool:
+	if board_sockets.is_empty():
+		return false
+	var fitted: Dictionary = board_sockets.duplicate()
+	for id: String in fitted:
+		fitted[id] = sockets.get(id, fitted[id])
+	if fitted == sockets:
+		return false
+	sockets = fitted
+	return true
+
+
 # --- Reading -----------------------------------------------------------------
 
 func is_over() -> bool:

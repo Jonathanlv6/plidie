@@ -19,7 +19,7 @@ func test_costs_rise() -> void:
 	Workshop.reroll(run)
 	eq(Workshop.cost(run, "reroll"), 85, "second reroll")
 	eq(Workshop.cost(run, "add"), 160, "first add")
-	Workshop.buy_peg(run, 0, "u1")
+	Workshop.buy_peg(run, 0, "s1")
 	eq(Workshop.cost(run, "add"), 210, "second add")
 	eq(Workshop.remove_peg(run, "b5"), "", "remove")
 	eq(Workshop.cost(run, "remove"), 135, "second removal")
@@ -53,9 +53,9 @@ func test_poor_player_is_refused_cleanly() -> void:
 			Workshop.buy_relic(run, 0), Workshop.buy_consumable(run, 0)]:
 		ok(why != "", "refused")
 	eq(snapshot(run), before, "nothing changed")
-	eq(Workshop.take_draft(run, 0, "u1"), "", "the free peg is still free")
+	eq(Workshop.take_draft(run, 0, "s1"), "", "the free peg is still free")
 	eq(run.ledger, 10, "free")
-	ok(Workshop.take_draft(run, 1, "u2") != "", "only one")
+	ok(Workshop.take_draft(run, 1, "s2") != "", "only one")
 
 
 func test_bad_places_and_offers() -> void:
@@ -117,7 +117,7 @@ func test_only_effects_the_board_has_are_offered() -> void:
 		for id: String in run.workshop["relics"]:
 			ok(id in ["double_ledger", "salvage_dynamo"], "relic %s" % id)
 		eq(run.workshop["consumables"], [], "no consumables")
-	ok(Workshop.buy_peg(run, 0, "u1") != "", "no bolt-ons on this board")
+	ok(Workshop.buy_peg(run, 0, "s1") != "", "no bolt-ons on this board")
 	ok(Workshop.remove_peg(run, "a1") != "", "no removals on this board")
 	run.capabilities = []
 	eq(Workshop.open(run)["draft_done"], true, "no draft when no pegs work")

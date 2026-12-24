@@ -33,29 +33,52 @@ static func make(sockets: Dictionary, blocked: Dictionary, risk_pegs: int) -> Bo
 	for id: String in (data["risk_slots"] as Array).slice(0, risk_pegs):
 		types[id] = "risk_peg"
 	var art: BoardArt = BoardArt.new()
-	var shown: Dictionary = data.duplicate()
-	shown["elements"] = data["elements"] + data["studs"]
-	art.setup(shown, types)
+	# An empty place shows the stud that a peg screws into.
+	for id: String in types:
+		if types[id] == "":
+			types[id] = "empty"
+	art.setup(data, types)
 	art.set_launcher(0.0, 0.0, 0.0, false)
 	art.scale = Vector2.ONE * SCALE / BoardArt.PX
 	art.position = -VIEW.position * SCALE
-	# The art uses z from -20 to 25. Lift it above the panel behind.
-	art.z_index = 30
 	m.add_child(art)
 	var at: Dictionary = places()
 	for id: String in sockets:
 		if at.has(id):
-			m._add_spot(id, (at[id] - VIEW.position) * SCALE, blocked.has(id), sockets[id] == "")
+			m._add_spot(id, (at[id] - VIEW.position) * SCALE, blocked.has(id))
+	m._link_spots()
 	return m
 
 
-func _add_spot(id: String, at: Vector2, block: bool, empty: bool) -> void:
+## Arrow keys go to the nearest usable peg in their direction. A spot with no
+## neighbour on a side keeps Godot's own choice, which leads off the map.
+func _link_spots() -> void:
+	var spots: Array[Button] = []
+	for c: Node in get_children():
+		if c is Button and not (c as Button).disabled:
+			spots.append(c)
+	var ways: Dictionary = {SIDE_LEFT: Vector2.LEFT, SIDE_RIGHT: Vector2.RIGHT, SIDE_TOP: Vector2.UP, SIDE_BOTTOM: Vector2.DOWN}
+	for b: Button in spots:
+		for side: Side in ways:
+			var best: Button = null
+			var least: float = INF
+			for other: Button in spots:
+				var gap: Vector2 = other.position - b.position
+				var along: float = gap.dot(ways[side])
+				var across: float = absf(gap.dot((ways[side] as Vector2).orthogonal()))
+				if along > SCALE * 0.5 and across <= along * 1.5 and along + 2.0 * across < least:
+					least = along + 2.0 * across
+					best = other
+			if best != null:
+				b.set_focus_neighbor(side, NodePath("../" + String(best.name)))
+
+
+func _add_spot(id: String, at: Vector2, block: bool) -> void:
 	var b: Button = UiKit.button("", func() -> void: picked.emit(id), id, "blocked" if block else "")
 	UiKit.with_sound(b, "ui_buy")
 	b.custom_minimum_size = Vector2.ONE * SPOT * SCALE
 	b.size = b.custom_minimum_size
 	b.position = at - b.size * 0.5
-	b.z_index = 60
 	b.add_theme_stylebox_override("normal", _ring(Color(UiKit.GOLD, 0.55), 2))
 	b.add_theme_stylebox_override("hover", _ring(UiKit.GOLD, 3))
 	b.add_theme_stylebox_override("pressed", _ring(UiKit.AMBER, 6))
@@ -68,13 +91,6 @@ func _add_spot(id: String, at: Vector2, block: bool, empty: bool) -> void:
 		else:
 			b.grab_focus())
 	add_child(b)
-	if empty:
-		var hole: Panel = Panel.new()
-		hole.size = Vector2.ONE * 20.0
-		hole.position = b.size * 0.5 - hole.size * 0.5
-		hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hole.add_theme_stylebox_override("panel", UiKit.box(UiKit.VAULT, UiKit.BRASS, 3, 0, 10))
-		b.add_child(hole)
 
 
 static func _ring(color: Color, width: int) -> StyleBoxFlat:

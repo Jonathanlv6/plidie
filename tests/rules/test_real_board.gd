@@ -270,3 +270,22 @@ func test_pause_stops_the_drop() -> void:
 	step(0.5)
 	ok(board.stage.sim.tick > tick, "goes on")
 	close_board()
+
+
+func test_a_save_with_old_socket_ids_still_works() -> void:
+	open_board()
+	var run: RunState = real_run()
+	run.sockets = {"a1": "mult_peg", "a2": "pin", "b2": "risk_peg", "u1": "add_peg", "u2": ""}
+	run = reload(run)
+	ok(run != null, "the save loads")
+	ok(run.fit_sockets(board.sockets()), "fitted")
+	eq(run.sockets.keys(), board.sockets().keys(), "only the board's own sockets")
+	eq(run.sockets["a1"], "mult_peg", "a peg that still has a place is kept")
+	ok(not run.fit_sockets(board.sockets()), "nothing more to change")
+	board.prepare(run.spec_for("o0"))
+	eq(types()["a1"], "mult_peg", "on the board")
+	close_board()
+
+
+func test_the_board_data_is_whole() -> void:
+	eq(StageBoard.problem(), "", "no problem")

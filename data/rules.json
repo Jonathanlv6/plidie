@@ -46,7 +46,7 @@
     "sockets": {
       "a1": "pin", "a2": "pin", "a3": "pin", "a4": "pin", "a5": "pin", "a6": "pin",
       "b1": "pin", "b2": "pin", "b3": "mult_peg", "b4": "mult_peg", "b5": "pin", "b6": "pin",
-      "u1": "", "u2": "", "u3": "", "u4": ""
+      "s1": "", "s2": "", "s3": "", "s4": ""
     }
   },
   "pegs": {

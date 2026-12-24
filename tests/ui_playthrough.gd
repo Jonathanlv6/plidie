@@ -82,7 +82,7 @@ func _play() -> void:
 	await _look("workshop")
 	await _press("draft0")
 	await _look("place_peg")
-	await _press("u1")
+	await _press("s1")
 	_ok(app.run().workshop["draft_done"], "free peg placed")
 	await _press("peg0")
 	await _press("a1")

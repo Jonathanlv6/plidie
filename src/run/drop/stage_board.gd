@@ -9,6 +9,8 @@ const LINGER: float = 1.1
 ## How fast held keys and sticks move each part of the aim, per second.
 const AIM_SPEED: Dictionary = {"x": 7.0, "angle": 60.0, "speed": 14.0, "spin": 30.0}
 const WHEEL_STEP: float = 0.5
+## Seconds the launcher keeps humming after the power last changed.
+const HUM: float = 0.3
 
 var cfg: RulesConfig
 var stage: BoardStage = BoardStage.new()
@@ -16,13 +18,12 @@ var stage: BoardStage = BoardStage.new()
 var _spec: DropSpec
 var _active: bool = false
 var _paused: bool = false
+var _hum_left: float = 0.0
 
 
 func _init(config: RulesConfig) -> void:
 	cfg = config
 	linger_s = LINGER
-	# The art uses z from -20 to 50, so lift all of it above the screen behind.
-	stage.z_index = 30
 	add_child(stage)
 	stage.drop_updated.connect(func(live: Dictionary) -> void:
 		if _active:
@@ -36,6 +37,15 @@ func _fit() -> void:
 	var s: float = minf(size.x / (VIEW.size.x * px), size.y / (VIEW.size.y * px))
 	stage.scale = Vector2.ONE * s
 	stage.position = size * 0.5 - VIEW.get_center() * px * s
+
+
+## Why the board cannot be used, or "".
+static func problem() -> String:
+	for file: String in ["boards/%s" % BOARD, "elements", "floors", "materials", "tuning"]:
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % file))
+		if not data is Dictionary or (data as Dictionary).is_empty():
+			return "data/%s.json is missing or damaged" % file
+	return ""
 
 
 # --- What the rules ask ------------------------------------------------------
@@ -95,6 +105,7 @@ func start_drop(spec: DropSpec) -> void:
 	if not spec.launch.is_empty():
 		set_aim(spec.launch)
 	_active = true
+	_set_hum(0.0)
 	if not stage.launch():
 		push_error("The board did not launch")
 
@@ -121,12 +132,14 @@ func use_consumable(id: String, numbers: Dictionary) -> void:
 
 func set_paused(paused: bool) -> void:
 	_paused = paused
+	_set_hum(0.0)
 	stage.paused = paused
 
 
 func cancel_drop() -> void:
 	_active = false
 	stage.cancel()
+	_set_hum(0.0)
 
 
 func set_comfort(screen_shake: bool, reduced_motion: bool) -> void:
@@ -142,8 +155,11 @@ func aim() -> Dictionary:
 
 func set_aim(to: Dictionary) -> void:
 	var a: Dictionary = stage.aim.duplicate()
+	var power: float = a["speed"]
 	a.merge(to, true)
 	stage.set_aim(a["x"], a["angle"], a["speed"], a["spin"])
+	if stage.aim["speed"] != power and _can_aim():
+		_set_hum(HUM)
 	aim_changed.emit()
 
 
@@ -155,11 +171,22 @@ func aim_limits() -> Dictionary:
 	}
 
 
+## The launcher only sounds while its power is changing.
+func _set_hum(seconds: float) -> void:
+	_hum_left = seconds
+	var limits: Array = aim_limits()["speed"]
+	Sfx.charge(clampf(inverse_lerp(limits[0], limits[1], stage.aim["speed"]), 0.05, 1.0) if seconds > 0.0 else 0.0)
+
+
 func _can_aim() -> bool:
 	return stage.mode == BoardStage.Mode.AIMING and not _paused and is_visible_in_tree()
 
 
 func _process(delta: float) -> void:
+	if _hum_left > 0.0:
+		_hum_left -= delta
+		if _hum_left <= 0.0:
+			_set_hum(0.0)
 	if not _can_aim():
 		return
 	var fine: float = 0.2 if Input.is_key_pressed(KEY_SHIFT) else 1.0

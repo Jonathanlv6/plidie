@@ -31,6 +31,10 @@ func configure(save_path: String = "user://save.json", settings_path: String = "
 
 
 func _ready() -> void:
+	var broken: String = StageBoard.problem()
+	if broken != "":
+		_show_broken(broken)
+		return
 	if cfg == null:
 		configure()
 	Controls.install()
@@ -43,8 +47,6 @@ func _ready() -> void:
 	add_child(bg)
 	_layer = _full_rect()
 	_overlay = _full_rect()
-	# Above the board, whose art reaches z 70.
-	_overlay.z_index = 100
 	_toast = PanelContainer.new()
 	_toast.add_theme_stylebox_override("panel", UiKit.box(Color("3a2f1a"), UiKit.AMBER, 2, 18))
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 24)
@@ -53,7 +55,6 @@ func _ready() -> void:
 	_toast_text = UiKit.label("", 24, UiKit.GOLD)
 	_toast.add_child(_toast_text)
 	_toast.hide()
-	_toast.z_index = 300
 	add_child(_toast)
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void:
 		if not _moving_focus:
@@ -66,6 +67,8 @@ func _ready() -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.randomize()
 	session.open(int(r.randi()) << 20 ^ int(r.randi()))
+	if session.run != null and session.run.fit_sockets(board.sockets()):
+		session.save()
 	go("title")
 	match session.load_status:
 		SaveStore.RECOVERED: toast("The save was damaged. The last backup was loaded.")
@@ -75,12 +78,33 @@ func _ready() -> void:
 		toast("The game closed during a drop, so that orb was lost.")
 
 
+## Without its board there is no game, so say so instead of starting.
+func _show_broken(why: String) -> void:
+	theme = UiKit.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var c: VBoxContainer = UiKit.card(center, 900, UiKit.RED)
+	c.add_child(UiKit.heading("The board can't be loaded", 48, UiKit.RED))
+	c.add_child(UiKit.label("A game file is broken: %s. Install the game again. Your save has not been touched." % why, 26, UiKit.IVORY, true))
+	var quit: Button = UiKit.button("Quit", get_tree().quit, "Quit")
+	c.add_child(quit)
+	quit.grab_focus()
+
+
 func _full_rect() -> Control:
 	var c: Control = Control.new()
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(c)
 	return c
+
+
+func _exit_tree() -> void:
+	# Screens without a board leave it outside the tree, where nothing else frees it.
+	if board != null and board.get_parent() == null:
+		board.queue_free()
 
 
 func _notification(what: int) -> void:

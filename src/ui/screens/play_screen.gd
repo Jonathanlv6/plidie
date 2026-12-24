@@ -73,7 +73,12 @@ func _build_left(parent: Node, r: RunState) -> void:
 		var names: Array[String] = []
 		for id: String in r.relics:
 			names.append(app.cfg.section("relics")[id]["name"])
-		v.add_child(UiKit.label("Relics: " + ", ".join(names), 22, UiKit.MUTED, true))
+		var list: Label = UiKit.label("Relics: " + ", ".join(names), 22, UiKit.MUTED, true)
+		list.max_lines_visible = 2
+		list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(list)
+	if r.state == RunState.CHOOSE_ORB:
+		_build_aim(v)
 	v.add_child(UiKit.spacer())
 	v.add_child(UiKit.button("Pause", app.open_pause))
 
@@ -107,7 +112,8 @@ func _build_picker(parent: Node, r: RunState) -> void:
 		b.toggle_mode = true
 		b.button_pressed = o.id == selected
 		list.add_child(b)
-	_build_aim(v)
+	if not app.board.aim().is_empty():
+		v.add_child(UiKit.label("Mouse: left-drag aims, right-drag moves, wheel sets power. Keys: A D, Q E, W S, Z C. Shift is finer.", 21, UiKit.MUTED, true))
 	if r.belt.has("foam") or r.foam_armed:
 		v.add_child(UiKit.button("Shatter-Foam ready" if r.foam_armed else "Use Shatter-Foam Coat", func() -> void: app.act(r.arm_foam()), "Foam", "armed" if r.foam_armed else ""))
 	if r.quota_met():
@@ -135,8 +141,7 @@ func _build_aim(parent: Node) -> void:
 		bar.name = "aim_" + key
 		bar.min_value = limits[key][0]
 		bar.max_value = limits[key][1]
-		bar.step = 0.01
-		bar.custom_step = row[2]
+		bar.step = row[2]
 		bar.custom_minimum_size.y = 40
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var value: Label = UiKit.number("", 24)
@@ -147,7 +152,6 @@ func _build_aim(parent: Node) -> void:
 		c.add_child(h)
 		_sliders[key] = [bar, value]
 		bar.value_changed.connect(func(to: float) -> void: app.board.set_aim({key: to}))
-	c.add_child(UiKit.label("Mouse: left-drag aims, right-drag moves, wheel sets power.\nKeys: A D, Q E, W S, Z C. Shift is finer.", 21, UiKit.MUTED, true))
 	app.board.aim_changed.connect(_show_aim)
 	_show_aim()
 
