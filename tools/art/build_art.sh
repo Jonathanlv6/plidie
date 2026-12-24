@@ -8,7 +8,8 @@ run() { "$B" -b --factory-startup --python-exit-code 1 -P "tools/art/build_$1.py
 run pegs "$*" & A=$!
 run board "$*" & C=$!
 R=0; wait $A || R=1; wait $C || R=1
+case " $* " in "  "|*" title "*) run title title || R=1;; esac   # the title picture, alone on the GPU
 grep -hE "Error|Traceback" "$T"/*.log
-echo "$(cat "$T"/*.log | grep -c WROTE) sprites written"
+echo "$(cat "$T"/*.log | grep -c WROTE) pictures written"
 rm -rf "$T"
 exit $R
