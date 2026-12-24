@@ -8,3 +8,5 @@ export_credentials.cfg
 *.blend1
 # Design research is private and must never be committed.
 research/
+__pycache__/
+*.pyc
