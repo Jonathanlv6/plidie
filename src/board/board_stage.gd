@@ -12,6 +12,8 @@ signal replay_finished()
 
 enum Mode { EMPTY, AIMING, RUNNING, REPLAY, DONE }
 
+## Until the player aims, each drop starts tilted this much, to a side picked by its seed.
+const FIRST_TILT := 5.0
 const PX := 32.0
 const DT := BoardSim.DT
 ## Freeze in seconds, shake in pixels.
@@ -38,6 +40,7 @@ var _clock := 0.0              ## Board clock in ticks. The chute keeps moving w
 var _freeze := 0.0
 var _shake := 0.0
 var _aim_dirty := false
+var _aim_touched := false
 var _slow := false
 var _slow_left := 0.0
 var _slow_wait := 0.0
@@ -61,13 +64,17 @@ func prepare(cfg := {}) -> void:
 	config.clock = int(_clock)
 	_open(BoardSim.new(config))
 	mode = Mode.AIMING
+	if not _aim_touched:
+		aim.angle = FIRST_TILT if Pcg32.new(config.seed, 5).next_float() < 0.5 else -FIRST_TILT
 	_add_view(0, Vector2(aim.x, sim.T.launch_y), sim.T.orb_radius)
 	_aim_dirty = true
 
 func set_aim(x: float, angle: float, speed: float, spin := 0.0) -> void:
 	var T := GameData.tuning()
+	var before := aim
 	aim = {"x": clampf(x, T.launch_x_min, T.launch_x_max), "angle": clampf(angle, -T.launch_angle_max, T.launch_angle_max),
 		"speed": clampf(speed, T.launch_speed_min, T.launch_speed_max), "spin": clampf(spin, -T.launch_spin_max, T.launch_spin_max)}
+	_aim_touched = _aim_touched or aim != before
 	_aim_dirty = true
 
 func launch() -> bool:

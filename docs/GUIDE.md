@@ -57,6 +57,8 @@ stage.paused = true
 stage.cancel()                              # leave the drop with no result
 ```
 
+Every launch gets a tiny wobble (`launch_wobble_x`, `launch_wobble_angle` in `data/tuning.json`), so an orb never bounces straight up and down on one peg. It comes from the drop's seed, so the preview and replays include it. `launch_params` keeps the aim as the player set it. Until the player changes the aim, each drop starts tilted 5 degrees to a side picked by its seed. After that, their aim is kept between drops.
+
 | Signal | When |
 | --- | --- |
 | `impact(event: Dictionary)` | An orb hit something. Made for sound and sparks |

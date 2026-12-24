@@ -9,6 +9,7 @@
   "nudge_side": 3.0, "nudge_up": 2.4, "nudge_max_dv": 16.25, "nudge_cooldown_ticks": 102, "nudges": 2,
   "launch_y": 1.5, "launch_x_min": 2.0, "launch_x_max": 18.0, "launch_angle_max": 70.0,
   "launch_speed_min": 5.0, "launch_speed_max": 36.25, "launch_spin_max": 36.0,
+  "launch_wobble_x": 0.03, "launch_wobble_angle": 0.6,
   "preview_length": 9.0, "preview_stub_ticks": 30,
   "arm_ticks": 180, "warming_at": 0.5, "critical_at": 0.8, "overdrive_after_ticks": 360,
   "critical_chute_scale": 0.85, "critical_rise": 1.0, "overdrive_speed": 3.0,
