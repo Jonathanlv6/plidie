@@ -20,7 +20,7 @@
   },
   "heat_tax": {"soft_cap": 2500, "bands": [[1.0, 0.0], [2.5, 0.15], [5.0, 0.3], [-1, 0.45]]},
   "hub": {
-    "loaner_target": 3, "loaner_below_credits": 100, "loaner_material": "brass", "loaner_float": 0.5,
+    "loaners": 3, "loaner_material": "brass", "loaner_float": 0.5,
     "sample_price": 60,
     "starter_materials": ["brass", "steel", "glass"]
   },

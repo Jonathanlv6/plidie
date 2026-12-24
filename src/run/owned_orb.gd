@@ -2,6 +2,8 @@ class_name OwnedOrb
 extends RefCounted
 ## One owned or loaned orb.
 
+const LOANER_PREFIX: String = "loaner-"
+
 var id: String = ""
 var material: String = ""
 var finish: String = ""
@@ -25,9 +27,10 @@ static func mint_material(cfg: RulesConfig, profile_seed: int, serial: int, mate
 	return _roll(cfg, SeedStream.rng(profile_seed, "mint/%d" % serial), serial, material_id)
 
 
-static func mint_loaner(cfg: RulesConfig, serial: int) -> OwnedOrb:
+## One of the free orbs every run may start with. It exists for that run only.
+static func mint_loaner(cfg: RulesConfig, number: int) -> OwnedOrb:
 	var o: OwnedOrb = OwnedOrb.new()
-	o.id = "orb-%06d" % serial
+	o.id = LOANER_PREFIX + str(number)
 	o.material = cfg.section("hub")["loaner_material"]
 	o.finish = "mill_scale"
 	o.surface_float = cfg.num("hub", "loaner_float")

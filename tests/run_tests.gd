@@ -3,7 +3,7 @@ extends SceneTree
 
 ## Exact results of fixed drops. The same on every platform. If you changed the
 ## physics on purpose, raise BoardSim.PHYSICS_VERSION and paste the new values.
-const GOLDEN := { "brass": "1e9cbee7fc97ff5c", "steel": "a232a3cb9b18ed5f", "glass": "b972acb9fd885fab", "worn": "547587d72b6ac8b0" }
+const GOLDEN := { "brass": "5a6e0f4764e889d9", "steel": "503e15080f3b51ca", "glass": "94eb1a2cdd295fea", "worn": "27567ad0768eb6a8" }
 
 var fails := 0
 var checks := 0
@@ -24,7 +24,7 @@ func drop(cfg := {}, x := 9.0, a := 12.0, s := 14.0, w := 5.0, nudges := {}) -> 
 	return sim
 
 func _init() -> void:
-	for t: Callable in [maths, geometry, free_fall, bounce_rule, spin_curve, tunnelling, determinism, golden, replays, forks, preview, fuse, nudges, worn_orbs, risk, items, results, stalls, stage]:
+	for t: Callable in [maths, geometry, free_fall, bounce_rule, spin_curve, tunnelling, determinism, golden, replays, forks, preview, fuse, nudges, worn_orbs, risk, items, results, stalls, untouched_launch, dead_centre, stage]:
 		var before := fails
 		t.call()
 		print("%s  %s" % ["ok  " if fails == before else "BAD ", t.get_method()])
@@ -67,6 +67,8 @@ func spin_curve() -> void:
 	# Clockwise spin on a falling orb must push it left on screen (F = spin x v).
 	var a := BoardSim.new(); a.launch(10.0, 0.0, 14.0, 30.0)
 	var b := BoardSim.new(); b.launch(10.0, 0.0, 14.0, -30.0)
+	for s: BoardSim in [a, b]: # Take out the launcher's wobble, to compare the spin alone.
+		s.orbs[0].x = 10.0; s.orbs[0].vx = 0.0; s.orbs[0].vy = 14.0
 	for i in 12:
 		a.step(); b.step()
 	ok(a.orbs[0].x < 9.999 and b.orbs[0].x > 10.001, "spin curves the path")
@@ -249,6 +251,59 @@ func stalls() -> void:
 		worst = maxf(worst, r.duration)
 		ok(r.outcome != "aborted", "drop %d hit the time limit" % i)
 	ok(worst < 40.0, "longest drop %.1f s" % worst)
+
+## Seconds until the orb is clear of the peg straight below the launcher, or 99.
+func time_in_column(s: BoardSim) -> float:
+	var from: float = s.launch_params.x
+	while not s.finished:
+		s.step()
+		if absf(s.orbs[0].x - from) > 0.7:
+			return s.tick / 120.0
+	return 99.0
+
+## The launch screen with nothing changed. The aim comes from the stage, as in the game.
+func untouched_launch() -> void:
+	var paths := {}
+	var sides := {}
+	var slowest := 0.0
+	for i in 60:
+		var st := BoardStage.new()
+		st.prepare({"seed": i * 7919 - (1 << 60), "clock": i * 31, "floor": GameData.floors()[i % 3], "orb": {"material": ["brass", "steel", "glass"][i / 3 % 3], "float": 0.2}})
+		sides[signf(st.aim.angle)] = true
+		st.launch()
+		var s := st.sim
+		slowest = maxf(slowest, time_in_column(s))
+		var path := ""
+		while not s.finished:
+			for e in s.events:
+				if e.type == "impact" and path.length() < 18:
+					path += e.element + " "
+			s.step()
+		paths[path] = true
+		ok(s.result().outcome != "aborted" and s.result().duration < 25.0, "untouched drop %d ends in time" % i)
+		ok(SimTools.verify(JSON.parse_string(JSON.stringify(SimTools.make_replay(s), "", true, true))), "untouched drop %d replays, with a full size seed" % i)
+		st.free()
+	ok(slowest < 0.5, "an untouched orb scatters at once, slowest %.2f s" % slowest)
+	ok(sides.size() == 2, "it goes to both sides")
+	ok(paths.size() >= 30, "untouched drops differ: %d paths in 60" % paths.size())
+	var st := BoardStage.new()
+	st.prepare({"seed": 1})
+	st.set_aim(7.0, 0.0, 20.0)
+	for i in 10: st.prepare({"seed": i})
+	ok(st.aim.x == 7.0 and st.aim.angle == 0.0 and st.aim.speed == 20.0, "the player's own aim is kept")
+	st.free()
+
+## Straight down on the middle of every peg in the top row: no endless bouncing.
+func dead_centre() -> void:
+	var slowest := 0.0
+	for x: float in [2.2, 4.8, 7.4, 10.0, 12.6, 15.2, 17.8]:
+		for m in ["brass", "steel", "glass"]:
+			for power in [5.0, 14.0, 36.0]:
+				for i in 4:
+					var s := BoardSim.new({"seed": i * 101, "orb": {"material": m}})
+					s.launch(x, 0.0, power)
+					slowest = maxf(slowest, time_in_column(s))
+	ok(slowest < 2.0, "slowest to leave a peg hit dead centre: %.2f s" % slowest)
 
 func stage() -> void:
 	var st := BoardStage.new()

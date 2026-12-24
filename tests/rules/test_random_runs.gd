@@ -25,14 +25,16 @@ func _play_many(label: String) -> Dictionary:
 	var ends: Dictionary = {}
 	var longest: int = 0
 	for n: int in RUNS:
-		p.top_up_loaners()
-		while p.vault.size() < 3:
-			eq(p.buy_sample(), "", "can buy an orb")
-			p.top_up_loaners()
-		var take: int = mini(p.vault.size(), r.randi_range(3, 5))
+		if r.randf() < 0.3:
+			p.buy_sample()
+		var pool: Array[OwnedOrb] = p.vault.duplicate()
+		for i: int in 3:
+			pool.append(OwnedOrb.mint_loaner(cfg, i + 1))
+		var take: int = mini(pool.size(), r.randi_range(3, 5))
 		var orbs: Array[OwnedOrb] = []
 		for i: int in take:
-			orbs.append(p.vault.pop_at(r.randi_range(0, p.vault.size() - 1)))
+			orbs.append(pool.pop_at(r.randi_range(0, pool.size() - 1)))
+			p.vault.erase(orbs[-1])
 		p.runs_started += 1
 		var run: RunState = RunState.create(cfg, p.next_run_seed(), BoardAdapter.ALL_CAPABILITIES)
 		run.commit_hopper(orbs)

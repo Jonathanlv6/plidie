@@ -121,6 +121,16 @@ static func button(text: String, action: Callable, id: String = "", block: Strin
 	return b
 
 
+## The one button a screen is waiting for.
+static func primary(b: Button) -> Button:
+	b.add_theme_stylebox_override("normal", box(AMBER, GOLD, 2, 14))
+	b.add_theme_stylebox_override("hover", box(GOLD, IVORY, 3, 14))
+	b.add_theme_stylebox_override("pressed", box(BRASS, IVORY, 3, 14))
+	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, VAULT)
+	return b
+
+
 static func with_sound(b: Button, sound: String) -> Button:
 	b.set_meta("sound", sound)
 	return b
