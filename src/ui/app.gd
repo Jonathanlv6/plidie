@@ -2,10 +2,14 @@ class_name App
 extends Control
 ## Owns the session and the board, and shows the screen for the current state.
 
+signal device_changed()
+
 var cfg: RulesConfig
 var session: GameSession
 var settings: GameSettings
 var board: BoardAdapter
+## True while the player uses a gamepad, so that hints name the right buttons.
+var using_pad: bool = false
 
 var _layer: Control
 var _overlay: Control
@@ -110,6 +114,25 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and session != null and is_inside_tree():
 		quit_game()
+
+
+func _input(event: InputEvent) -> void:
+	var pad: bool = event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.4)
+	var other: bool = event is InputEventKey or event is InputEventMouseButton
+	if (pad and not using_pad) or (other and using_pad):
+		using_pad = pad
+		device_changed.emit()
+
+
+## Until the player has moved or aimed the launcher once, it asks for attention.
+func needs_aim_hint() -> bool:
+	return not session.profile.seen.has("aim")
+
+
+func mark_seen(what: String) -> void:
+	if not session.profile.seen.has(what):
+		session.profile.seen.append(what)
+		session.save()
 
 
 func _unhandled_input(event: InputEvent) -> void:

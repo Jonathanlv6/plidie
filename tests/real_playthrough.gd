@@ -40,13 +40,13 @@ func _play() -> void:
 func _start(count: int) -> void:
 	ended.clear()
 	await _press("NewRun")
-	while LoadoutScreen.picked.size() < count:
-		for o: OwnedOrb in app.session.profile.vault:
-			if not LoadoutScreen.picked.has(o.id):
-				await _press(o.id)
-				break
-	while LoadoutScreen.picked.size() > count:
-		await _press(LoadoutScreen.picked[-1])
+	if count > 3:
+		# Owned orbs instead of the free ones.
+		while not LoadoutScreen.picked.is_empty():
+			await _press(LoadoutScreen.picked[-1])
+		for i: int in count:
+			await _press(app.session.profile.vault[i].id)
+	_ok(LoadoutScreen.picked.size() == count, "%d orbs loaded" % count)
 	await _press("Start")
 	await _press("Begin")
 	_at("choose_orb")
@@ -318,11 +318,21 @@ func _check_aiming() -> void:
 		await _wait(6)
 		await _axis(pair[0], 0.0)
 		_ok(board.aim()[pair[1]] > before, "stick raises " + pair[1])
+	board.set_aim(start)
+	var loader: Vector2 = _stage().get_global_transform() * (Vector2(start["x"], GameData.tuning()["launch_y"]) * BoardStage.PX)
+	await _mouse(loader, MOUSE_BUTTON_MASK_LEFT, MOUSE_BUTTON_LEFT)
+	_ok(is_equal_approx(board.aim()["angle"], start["angle"]) and is_equal_approx(board.aim()["speed"], start["speed"]), "pressing the launcher keeps the aim")
+	var ways: Control = app.board.find_child("move_right", true, false)
+	_ok(ways != null and app.board.find_child("power_gauge", true, false) != null, "the controls are on the launcher")
+	await _mouse((app.board.find_child("power_gauge", true, false) as Control).get_global_rect().get_center(), MOUSE_BUTTON_MASK_LEFT, MOUSE_BUTTON_LEFT)
+	_ok(absf(inverse_lerp(board.aim_limits()["speed"][0], board.aim_limits()["speed"][1], board.aim()["speed"]) - 0.5) < 0.06, "the power gauge sets half power")
 	var origin: Vector2 = _stage().get_global_transform() * (Vector2(4.0, 12.0) * BoardStage.PX)
 	await _mouse(origin, MOUSE_BUTTON_MASK_LEFT, MOUSE_BUTTON_LEFT)
 	_ok(board.aim()["angle"] < 0.0, "dragging to the left aims left")
 	await _mouse(origin, MOUSE_BUTTON_MASK_RIGHT, MOUSE_BUTTON_RIGHT)
 	_ok(absf(board.aim()["x"] - 4.0) < 0.1, "right-drag moves the launcher, x %.2f" % board.aim()["x"])
+	_ok(not app.needs_aim_hint(), "the reminder goes once the player has aimed")
+	board.set_aim({"speed": start["speed"]})
 	var power: float = board.aim()["speed"]
 	await _mouse(origin, 0, MOUSE_BUTTON_WHEEL_UP)
 	_ok(board.aim()["speed"] > power, "the wheel adds power")
