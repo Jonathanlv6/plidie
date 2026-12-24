@@ -43,6 +43,7 @@ var armed_tick := -1
 var lockout_tick := -1
 var critical_tick := -1
 var nudges_left := 2
+var absorbs_left := 0
 var nudge_ready := 0
 var spent := PackedByteArray()
 var tulip_open_until := -1
@@ -55,7 +56,7 @@ var chute_w := 3.0
 var chute_wv := 0.0
 var kill_y := 28.4
 
-var _pending := PackedInt32Array()
+var _pending: Array[Dictionary] = []
 var _split_done := false
 # Material and wear, worked out once.
 var _m_drag := 1.0
@@ -72,7 +73,8 @@ var _ny := 0.0
 
 ## config = {board, orb: {id, material, finish, pattern_seed, float},
 ##   floor: {fuse_s, chute_width, chute_speed, collapse_stage, risk_pegs, nudges},
-##   peg_changes: {element_id: type}, seed, clock}. Everything has a default.
+##   peg_changes: {element_id: type}, risk_bonus, absorb_shatters, seed, clock}.
+## Everything has a default.
 func _init(cfg := {}) -> void:
 	if cfg.is_empty() and Engine.is_editor_hint():
 		return
@@ -85,6 +87,7 @@ func _init(cfg := {}) -> void:
 	clock0 = int(config.clock)
 	rng = Pcg32.new(int(config.seed), 3)
 	nudges_left = int(floor_cfg.nudges)
+	absorbs_left = int(config.absorb_shatters)
 	fuse_total = int(roundf(floor_cfg.fuse_s * TICKS))
 	spent.resize(def.elements.size())
 	_m_drag = 0.82 if wear < 0.001 else 0.85 + 0.35 * wear
@@ -98,7 +101,7 @@ func _init(cfg := {}) -> void:
 	_update_machine()
 
 static func normalise(cfg: Dictionary) -> Dictionary:
-	var out := {"board": "brass_assay_frame", "seed": 1, "clock": 0, "peg_changes": {}}
+	var out := {"board": "brass_assay_frame", "seed": 1, "clock": 0, "peg_changes": {}, "risk_bonus": 0.0, "absorb_shatters": 0}
 	out.merge(cfg.duplicate(true), true)
 	var orb := {"id": "orb", "material": "brass", "finish": "", "pattern_seed": 0, "float": 0.25}
 	orb.merge(cfg.get("orb", {}), true)
@@ -150,12 +153,36 @@ func nudge(dir: Nudge) -> bool:
 		return false
 	nudges_left -= 1
 	nudge_ready = tick + int(T.nudge_cooldown_ticks)
-	_pending.append(dir)
-	inputs.append({"tick": tick, "nudge": int(dir)})
+	_queue({"tick": tick, "do": "nudge", "value": int(dir)})
 	return true
 
+## Item effects during a drop. They are stored in the replay like nudges:
+## "fuse" (seconds to add), "nudges" (how many to add), "abort" (pull every orb out).
+func command(kind: String, value := 0.0) -> bool:
+	if finished or orbs.is_empty() or kind not in ["fuse", "nudges", "abort"]:
+		return false
+	_queue({"tick": tick, "do": kind, "value": value})
+	return true
+
+func _queue(c: Dictionary) -> void:
+	_pending.append(c)
+	inputs.append(c)
+
+func _run_command(c: Dictionary) -> void:
+	match c.do:
+		"nudge": _apply_nudge(int(c.value))
+		"nudges":
+			nudges_left += int(c.value)
+			_emit({"type": "nudges_added", "count": int(c.value)})
+		"fuse": _emit({"type": "fuse_extended", "seconds": float(_extend_fuse(c.value)) / TICKS})
+		"abort":
+			for o in orbs:
+				if o.outcome == "":
+					_emit({"type": "aborted", "orb": o.sim_id, "x": o.x, "y": o.y})
+					_end(o, "aborted", "pulled out")
+
 ## Adds fuse time, up to the limit for one drop. Returns the ticks added.
-func extend_fuse(seconds: float) -> int:
+func _extend_fuse(seconds: float) -> int:
 	var add: int = mini(int(roundf(seconds * TICKS)), int(roundf(T.fuse_extension_max * TICKS)) - fuse_extended)
 	fuse_extended += add
 	return add
@@ -169,9 +196,9 @@ func step() -> void:
 	if finished or orbs.is_empty():
 		return
 	events = []
-	for d in _pending:
-		_apply_nudge(d)
-	_pending = PackedInt32Array()
+	for c in _pending:
+		_run_command(c)
+	_pending = []
 	_update_machine()
 	for s in SUBSTEPS:
 		var frac := s * H
@@ -207,7 +234,7 @@ func fork() -> BoardSim:
 	c.quiet = true
 	c.fuse_state = fuse_state; c.fuse_extended = fuse_extended
 	c.armed_tick = armed_tick; c.lockout_tick = lockout_tick; c.critical_tick = critical_tick
-	c.nudges_left = nudges_left; c.nudge_ready = nudge_ready
+	c.absorbs_left = absorbs_left; c.nudges_left = nudges_left; c.nudge_ready = nudge_ready
 	c.spent = spent.duplicate(); c.tulip_open_until = tulip_open_until; c.tulip_used = tulip_used.duplicate()
 	c.rng = rng.copy(); c._pending = _pending.duplicate(); c.finished = finished
 	c.launch_params = launch_params; c.inputs = inputs.duplicate(true)
@@ -234,8 +261,9 @@ func _update_machine() -> void:
 		elif e >= int(T.warming_at * total):
 			st = Fuse.WARMING
 	if st != fuse_state:
+		var rising := st > fuse_state # An added fuse can step it back.
 		fuse_state = st
-		if st == Fuse.CRITICAL:
+		if st == Fuse.CRITICAL and rising:
 			critical_tick = tick
 		elif st == Fuse.LOCKOUT:
 			lockout_tick = tick
@@ -472,7 +500,10 @@ func _peg_effect(o: Orb, i: int, e: Dictionary) -> void:
 		spent[i] = 1
 	if e.risk > 0.0:
 		if rng.next_float() < risk_chance(e.risk):
-			if wear >= T.cleave_float and o.gen < int(T.max_generation) and rng.next_float() < T.cleave_save_chance:
+			if absorbs_left > 0:
+				absorbs_left -= 1
+				_emit({"type": "shatter_absorbed", "orb": o.sim_id, "element": e.id, "x": o.x, "y": o.y})
+			elif wear >= T.cleave_float and o.gen < int(T.max_generation) and rng.next_float() < T.cleave_save_chance:
 				o.share *= 0.525
 				_emit({"type": "crack", "orb": o.sim_id, "element": e.id, "x": o.x, "y": o.y})
 				_split_done = true
@@ -481,17 +512,19 @@ func _peg_effect(o: Orb, i: int, e: Dictionary) -> void:
 				_end(o, "shattered", "risk peg")
 				return
 		else:
+			o.risk_survived += 1
 			_emit({"type": "risk_survived", "orb": o.sim_id, "element": e.id, "x": o.x, "y": o.y})
 	_award(o, e)
 
 func _award(o: Orb, e: Dictionary) -> void:
 	if e.flat_ac == 0.0 and e.add_mult == 0.0 and e.comp_mult == 1.0:
 		return
+	var comp: float = e.comp_mult + (config.risk_bonus if e.risk > 0.0 else 0.0)
 	o.flat_ac += e.flat_ac
 	o.add_mult += e.add_mult
-	o.comp_mult *= e.comp_mult
+	o.comp_mult *= comp
 	_emit({"type": "score", "orb": o.sim_id, "element": e.id, "element_type": e.type, "x": e.x, "y": e.y,
-		"flat_ac": e.flat_ac, "add_mult": e.add_mult, "comp_mult": e.comp_mult})
+		"flat_ac": e.flat_ac, "add_mult": e.add_mult, "comp_mult": comp})
 
 func _cleave(o: Orb, nx: float, ny: float) -> void:
 	if o.gen >= int(T.max_generation) or o.ignore_until > tick:
@@ -701,7 +734,7 @@ func _emit(e: Dictionary) -> void:
 
 func _piece(o: Orb) -> Dictionary:
 	return {"orb": o.sim_id, "outcome": o.outcome, "share": o.share, "flat_ac": o.flat_ac, "add_mult": o.add_mult,
-		"comp_mult": o.comp_mult, "chute_mult": o.chute_mult, "peg_hits": o.peg_hits, "miss_distance_mm": o.miss_mm,
+		"comp_mult": o.comp_mult, "chute_mult": o.chute_mult, "peg_hits": o.peg_hits, "risk_pegs_survived": o.risk_survived, "miss_distance_mm": o.miss_mm,
 		"cause": o.cause, "last_element": o.last_element, "duration": float(o.end_tick) / TICKS}
 
 ## Live totals for the display. Safe to call every frame.
@@ -730,7 +763,7 @@ func result() -> Dictionary:
 	r.erase("orb")
 	r.orb_id = config.orb.id
 	r.split = _split_done
-	r.orb_intact = not _split_done and best.outcome in ["chute", "bypass"]
+	r.orb_intact = not _split_done and best.outcome in ["chute", "bypass", "aborted"]
 	r.pieces = pieces if _split_done else []
 	r.duration = float(tick) / TICKS
 	r.state_hash = state_hash()

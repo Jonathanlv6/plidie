@@ -1,4 +1,5 @@
 {
+  "empty":      {"shape": "none", "surface": ""},
   "pin":        {"shape": "circle", "r": 0.22, "restitution": 0.62, "friction": 0.15, "surface": "brass", "add_mult": 0.02},
   "add_peg":    {"shape": "circle", "r": 0.28, "restitution": 0.65, "friction": 0.12, "surface": "coin", "flat_ac": 25, "one_hit": true},
   "mult_peg":   {"shape": "circle", "r": 0.30, "restitution": 0.70, "friction": 0.10, "surface": "bronze", "add_mult": 0.25, "one_hit": true},

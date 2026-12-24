@@ -1,0 +1,22 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  core:
+    # Also proves that drops give the same bits on Linux as on the Mac that recorded them.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          rm godot.zip
+          echo "GODOT=$(ls "$RUNNER_TEMP"/godot/Godot_v4.8-stable_linux.x86_64)" >> "$GITHUB_ENV"
+      - run: '"$GODOT" --headless --path . --import'
+      - run: tools/gd.sh tests/run_tests.gd
