@@ -49,7 +49,16 @@ func build() -> void:
 	foot.add_child(UiKit.spacer())
 	foot.add_child(UiKit.number("%d of %d" % [picked.size(), high], 30))
 	var ready_to_go: bool = picked.size() >= low and picked.size() <= high
-	foot.add_child(UiKit.button("Start the run", _start, "Start", "" if ready_to_go else "count"))
+	var start: Button = UiKit.button("Start the run", _start, "Start", "" if ready_to_go else "count")
+	foot.add_child(UiKit.primary(start) if ready_to_go else start)
+	# Orb cards scrolled under these buttons would otherwise catch the arrow keys.
+	var order: Array[Button] = []
+	for n: Node in foot.get_children():
+		if n is Button and (n as Button).focus_mode == Control.FOCUS_ALL:
+			order.append(n)
+	for i: int in order.size() - 1:
+		order[i].focus_neighbor_right = order[i].get_path_to(order[i + 1])
+		order[i + 1].focus_neighbor_left = order[i + 1].get_path_to(order[i])
 	first_focus = "Start" if ready_to_go else ""
 
 
