@@ -131,6 +131,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func go(page: String) -> void:
 	_page = page
+	if page == "loadout":
+		LoadoutScreen.reset(session)
 	if session.run != null:
 		_heard_banked = session.run.total_banked
 		_heard_state = session.run.state

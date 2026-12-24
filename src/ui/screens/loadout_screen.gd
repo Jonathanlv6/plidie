@@ -4,20 +4,22 @@ extends Screen
 static var picked: Array[String] = []
 
 
+## The free orbs are loaded every time this screen opens.
+static func reset(session: GameSession) -> void:
+	picked.clear()
+	for o: OwnedOrb in session.loaners():
+		picked.append(o.id)
+
+
 func build() -> void:
 	var p: Profile = app.session.profile
 	var low: int = app.cfg.whole("run", "hopper_min")
 	var high: int = app.cfg.whole("run", "hopper_max")
-	picked = picked.filter(func(id: String) -> bool: return p.orb_by_id(id) != null)
-	if picked.is_empty() and p.vault.size() <= high:
-		for o: OwnedOrb in p.vault:
-			picked.append(o.id)
+	var all: Array[OwnedOrb] = app.session.loaners() + p.vault
 	var v: VBoxContainer = UiKit.column(20)
 	add_child(v)
-	header(v, "Loadout", UiKit.ac(p.credits))
-	v.add_child(UiKit.label("Pick %d to %d orbs. An orb is only at risk when you drop it, or when you risk its value and miss the quota." % [low, high], 26, UiKit.MUTED, true))
-	if app.session.loaners_given > 0:
-		v.add_child(UiKit.label("You were lent %d brass orbs. Loaners pay no shards when lost." % app.session.loaners_given, 24, UiKit.AMBER, true))
+	header(v, "Choose your orbs", UiKit.ac(p.credits))
+	v.add_child(UiKit.label("Three free brass orbs are loaded, so you can start right away. Swap in orbs you own, or add more, up to %d." % high, 26, UiKit.MUTED, true))
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
@@ -31,9 +33,9 @@ func build() -> void:
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3
 	pad.add_child(grid)
-	for o: OwnedOrb in p.vault:
+	for o: OwnedOrb in all:
 		var on: bool = picked.has(o.id)
-		var b: Button = orb_button(o.to_dict(), o.id, _toggle.bind(o.id), "In the hopper" if on else " ")
+		var b: Button = orb_button(o.to_dict(), o.id, _toggle.bind(o.id), "Loaded" if on else " ")
 		b.toggle_mode = true
 		b.button_pressed = on
 		grid.add_child(b)
@@ -57,7 +59,7 @@ func _toggle(id: String) -> void:
 	elif picked.size() < app.cfg.whole("run", "hopper_max"):
 		picked.append(id)
 	else:
-		app.toast("The hopper is full.")
+		app.toast("You can take %d orbs. Take one out first." % app.cfg.whole("run", "hopper_max"))
 	app.refresh()
 
 
@@ -66,5 +68,4 @@ func _start() -> void:
 	if why != "":
 		app.toast(why)
 		return
-	picked = []
 	app.go("run")

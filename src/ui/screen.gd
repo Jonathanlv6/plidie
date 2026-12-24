@@ -38,7 +38,7 @@ func header(parent: Node, title: String, note: String = "") -> void:
 
 
 static func orb_title(cfg: RulesConfig, o: Dictionary) -> String:
-	return cfg.section("materials")[o["material"]]["name"] + (" (loaner)" if o["loaner"] else "")
+	return cfg.section("materials")[o["material"]]["name"] + (" (free)" if o["loaner"] else "")
 
 
 static func orb_detail(cfg: RulesConfig, o: Dictionary) -> String:

@@ -69,29 +69,57 @@ func test_quitting_mid_drop_loses_the_orb() -> void:
 	eq(session("quit", false).interrupted_drop, false, "settled only once")
 
 
-func test_loaners() -> void:
+const FREE: Array[String] = ["loaner-1", "loaner-2", "loaner-3"]
+
+
+## Whatever the player owns, three free orbs start a run, and they never pile up.
+func test_every_run_can_start_with_three_free_orbs() -> void:
 	var s: GameSession = session("loan")
 	s.profile.vault.clear()
-	s.profile.credits = 99
-	eq(s.profile.top_up_loaners(), 3, "three given")
-	eq(s.profile.top_up_loaners(), 0, "not twice")
-	s.profile.vault.resize(2)
-	s.profile.credits = 100
-	eq(s.profile.top_up_loaners(), 0, "not at 100 AC")
-	eq(s.buy_sample(), "", "but an orb can be bought")
-	eq(s.profile.vault.size(), 3, "hopper can be filled")
+	s.profile.credits = 0
+	s.save()
+	for i: int in 6:
+		s = session("loan", false)
+		eq(s.profile.vault.size(), 0, "nothing owned")
+		eq(s.start_run(FREE, []), "", "run %d starts" % i)
+		for o: OwnedOrb in s.run.hopper:
+			ok(o.loaner and o.material == "brass", "a free brass orb")
+		s.run.begin_floor()
+		while s.run.state != RunState.FLOOR_RESULT:
+			s.run.launch(s.run.usable_orbs()[0].id)
+			s.run.resolve_interrupted()
+		s.run.acknowledge_floor()
+		eq(s.close_run(), "", "run %d ends" % i)
+		eq(s.profile.shards, 0, "free orbs pay no shards")
+		eq(s.profile.lost_log.size(), 0, "and are not mourned")
 
 
-func test_player_can_always_fill_a_hopper() -> void:
-	for credits: int in range(0, 400):
-		for orbs: int in 3:
-			var p: Profile = Profile.create(cfg, credits)
-			p.vault.resize(orbs)
-			p.credits = credits
-			p.top_up_loaners()
-			while p.vault.size() < 3 and p.buy_sample() == "":
-				p.top_up_loaners()
-			ok(p.vault.size() >= 3, "%d AC and %d orbs" % [credits, orbs])
+func test_free_orbs_do_not_come_home() -> void:
+	var s: GameSession = session("home")
+	s.profile.credits = 5000
+	var mine: String = s.profile.vault[0].id
+	var both: Array[String] = [mine]
+	both.append_array(FREE)
+	eq(s.start_run(both, []), "", "free and owned orbs together")
+	eq(s.run.hopper.size(), 4, "four orbs")
+	clear_floor(s.run)
+	s.run.acknowledge_floor()
+	s.run.leave_workshop()
+	s.run.extract()
+	s.close_run()
+	eq(s.profile.vault.filter(func(o: OwnedOrb) -> bool: return o.loaner).size(), 0, "no free orb kept")
+
+
+func test_old_saves_lose_only_their_loaners() -> void:
+	var s: GameSession = session("oldloan")
+	var old: OwnedOrb = OwnedOrb.mint_loaner(cfg, 1)
+	old.id = "orb-000077"
+	s.profile.vault.append(old)
+	s.save()
+	s = session("oldloan", false)
+	eq(s.load_status, SaveStore.OK_LOADED, "loads")
+	eq(s.profile.vault.size(), 3, "the owned orbs stay")
+	eq(s.start_run(FREE, []), "", "a run starts")
 
 
 func test_damaged_file_falls_back_to_backup() -> void:

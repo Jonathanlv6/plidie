@@ -34,16 +34,6 @@ func orb_by_id(orb_id: String) -> OwnedOrb:
 	return null
 
 
-## Hands out loaners when the player can neither fill a hopper nor buy an orb.
-func top_up_loaners() -> int:
-	var given: int = 0
-	if credits < cfg.whole("hub", "loaner_below_credits"):
-		while vault.size() < cfg.whole("hub", "loaner_target"):
-			vault.append(OwnedOrb.mint_loaner(cfg, _serial()))
-			given += 1
-	return given
-
-
 func buy_sample() -> String:
 	var price: int = cfg.whole("hub", "sample_price")
 	if credits < price:
@@ -57,7 +47,7 @@ func next_run_seed() -> int:
 	return SeedStream.derive(profile_seed, "run/%d" % runs_started)
 
 
-## Takes a finished run's orbs, credits and shards. Call once per run.
+## Takes a finished run's orbs, credits and shards. Loaners stay behind. Call once per run.
 func settle(run: RunState) -> void:
 	credits += int(run.summary["net"])
 	shards += int(run.summary["shards"])
@@ -65,8 +55,12 @@ func settle(run: RunState) -> void:
 	floors_cleared += run.floor_index + (1 if run.summary["won"] else 0)
 	if run.summary["won"]:
 		runs_won += 1
-	vault.append_array(run.hopper)
+	for o: OwnedOrb in run.hopper:
+		if not o.loaner:
+			vault.append(o)
 	for o: OwnedOrb in run.lost:
+		if o.loaner:
+			continue
 		lost_log.push_front(o.to_dict())
 	if lost_log.size() > LOST_LOG_MAX:
 		lost_log.resize(LOST_LOG_MAX)
@@ -108,7 +102,9 @@ static func from_dict(d: Dictionary, config: RulesConfig) -> Profile:
 		if o == null or seen.has(o.id):
 			return null
 		seen[o.id] = true
-		p.vault.append(o)
+		# Older versions kept loaners here. Every run now brings its own.
+		if not o.loaner:
+			p.vault.append(o)
 	for item: Variant in d["lost_log"]:
 		if not item is Dictionary:
 			return null
