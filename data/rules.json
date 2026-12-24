@@ -13,7 +13,7 @@
   },
   "yield": {"base_share": 0.25, "par": 250, "par_cap": 3.0, "cabinet_mult": 1.0, "audit_tax": 0.0, "bypass_mult": 0.25},
   "risk": {"keep": 0.5, "streak": 1.25},
-  "split": {"max_pieces": 6, "max_total_share": 1.3225},
+  "split": {"max_pieces": 16, "max_total_share": 1.3225},
   "salvage": {
     "base": 8.0, "exponent": 0.55, "cabinet": 1.0,
     "cause": {"shatter": 1.0, "furnace": 0.8, "abandoned": 0.8, "confiscated": 0.8}
@@ -46,7 +46,7 @@
     "sockets": {
       "a1": "pin", "a2": "pin", "a3": "pin", "a4": "pin", "a5": "pin", "a6": "pin",
       "b1": "pin", "b2": "pin", "b3": "mult_peg", "b4": "mult_peg", "b5": "pin", "b6": "pin",
-      "u1": "", "u2": "", "u3": "", "u4": ""
+      "s1": "", "s2": "", "s3": "", "s4": ""
     }
   },
   "pegs": {
@@ -63,7 +63,7 @@
     "mirror_lens": {"name": "Cracked Mirror Lens", "text": "Each Risk-Peg survived raises all Risk-Pegs by +0.25 from the next drop.", "cost": 480, "needs": ["risk_bonus"], "risk_bonus": 0.25}
   },
   "consumables": {
-    "cryo": {"name": "Cryo-Freeze Cartridge", "text": "During a drop: stops the fuse for 3.5 s.", "cost": 110, "timing": "drop", "needs": ["fuse_extend"], "fuse_s": 3.5},
+    "cryo": {"name": "Cryo-Freeze Cartridge", "text": "During a drop: stops the fuse for 3.5 s. One drop can gain 4.5 s at most.", "cost": 110, "timing": "drop", "needs": ["fuse_extend"], "fuse_s": 3.5},
     "overcharge": {"name": "Overcharge Capacitor", "text": "During a drop: +2 nudges.", "cost": 130, "timing": "drop", "needs": ["nudge_refill"], "nudges": 2},
     "tether": {"name": "Extraction Tether", "text": "During a drop: pulls the orb out safely. The drop pays 0 AC.", "cost": 220, "timing": "drop", "needs": ["tether"]},
     "foam": {"name": "Shatter-Foam Coat", "text": "Before launch: absorbs the first shatter on the next drop.", "cost": 160, "timing": "launch", "needs": ["absorb_shatter"], "absorb": 1}

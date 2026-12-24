@@ -258,9 +258,9 @@ func test_split_limits() -> void:
 	var r: DropResult = result(run, "chute")
 	r.split = true
 	ok(run.resolve(r) != "", "split without pieces")
-	for i: int in 7:
-		r.pieces.append(piece("chute", 0.1))
-	ok(run.resolve(r) != "", "7 pieces")
+	for i: int in 17:
+		r.pieces.append(piece("chute", 0.05))
+	ok(run.resolve(r) != "", "17 pieces")
 	r.pieces = [piece("chute", 0.7), piece("chute", 0.7)]
 	ok(run.resolve(r) != "", "shares add up to too much")
 	r.split = false
@@ -351,8 +351,8 @@ func test_every_action_in_every_state() -> void:
 		"risk": func(r: RunState) -> String: return r.risk(),
 		"acknowledge_floor": func(r: RunState) -> String: return r.acknowledge_floor(),
 		"leave_workshop": func(r: RunState) -> String: return r.leave_workshop(),
-		"take_draft": func(r: RunState) -> String: return Workshop.take_draft(r, 0, "u1"),
-		"buy_peg": func(r: RunState) -> String: return Workshop.buy_peg(r, 0, "u1"),
+		"take_draft": func(r: RunState) -> String: return Workshop.take_draft(r, 0, "s1"),
+		"buy_peg": func(r: RunState) -> String: return Workshop.buy_peg(r, 0, "s1"),
 		"remove_peg": func(r: RunState) -> String: return Workshop.remove_peg(r, "a1"),
 		"reroll": func(r: RunState) -> String: return Workshop.reroll(r),
 		"buy_relic": func(r: RunState) -> String: return Workshop.buy_relic(r, 0),

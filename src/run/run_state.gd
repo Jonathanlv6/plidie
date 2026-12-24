@@ -71,6 +71,20 @@ static func create(config: RulesConfig, seed_value: int, caps: Array[String], bo
 	return run
 
 
+## Matches a saved run to the board's own list of sockets. Keeps the pegs of
+## sockets that still exist. True if anything changed.
+func fit_sockets(board_sockets: Dictionary) -> bool:
+	if board_sockets.is_empty():
+		return false
+	var fitted: Dictionary = board_sockets.duplicate()
+	for id: String in fitted:
+		fitted[id] = sockets.get(id, fitted[id])
+	if fitted == sockets:
+		return false
+	sockets = fitted
+	return true
+
+
 # --- Reading -----------------------------------------------------------------
 
 func is_over() -> bool:
@@ -149,9 +163,11 @@ func spec_for(orb_id: String) -> DropSpec:
 	s.pegs = effective_pegs()
 	if relics.has("vernier"):
 		s.preview_bounces = int(cfg.section("relics")["vernier"]["preview_bounces"])
+	s.risk_bonus = risk_bonus
 	s.absorb_shatters = int(cfg.section("consumables")["foam"]["absorb"]) if foam_armed else 0
 	s.base_yield = Formulas.base_yield(cfg, o.value)
 	s.start_mult = start_mult(orb_id)
+	s.high_stakes = carried.has(orb_id) or drops_left == (0 if state == DROPPING else 1)
 	s.launch = drop.get("launch", {}) if state == DROPPING else {}
 	return s
 

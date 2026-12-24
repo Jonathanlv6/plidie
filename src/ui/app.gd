@@ -27,10 +27,14 @@ func configure(save_path: String = "user://save.json", settings_path: String = "
 	settings.load_file()
 	session = GameSession.new(cfg, SaveStore.new(save_path))
 	session.save_failed.connect(func(message: String) -> void: toast("Not saved: " + message))
-	board = with_board if with_board != null else FakeBoard.new(cfg)
+	board = with_board if with_board != null else StageBoard.new(cfg)
 
 
 func _ready() -> void:
+	var broken: String = StageBoard.problem()
+	if broken != "":
+		_show_broken(broken)
+		return
 	if cfg == null:
 		configure()
 	Controls.install()
@@ -63,6 +67,8 @@ func _ready() -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.randomize()
 	session.open(int(r.randi()) << 20 ^ int(r.randi()))
+	if session.run != null and session.run.fit_sockets(board.sockets()):
+		session.save()
 	go("title")
 	match session.load_status:
 		SaveStore.RECOVERED: toast("The save was damaged. The last backup was loaded.")
@@ -72,12 +78,33 @@ func _ready() -> void:
 		toast("The game closed during a drop, so that orb was lost.")
 
 
+## Without its board there is no game, so say so instead of starting.
+func _show_broken(why: String) -> void:
+	theme = UiKit.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var c: VBoxContainer = UiKit.card(center, 900, UiKit.RED)
+	c.add_child(UiKit.heading("The board can't be loaded", 48, UiKit.RED))
+	c.add_child(UiKit.label("A game file is broken: %s. Install the game again. Your save has not been touched." % why, 26, UiKit.IVORY, true))
+	var quit: Button = UiKit.button("Quit", get_tree().quit, "Quit")
+	c.add_child(quit)
+	quit.grab_focus()
+
+
 func _full_rect() -> Control:
 	var c: Control = Control.new()
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(c)
 	return c
+
+
+func _exit_tree() -> void:
+	# Screens without a board leave it outside the tree, where nothing else frees it.
+	if board != null and board.get_parent() == null:
+		board.queue_free()
 
 
 func _notification(what: int) -> void:
@@ -246,7 +273,21 @@ func _on_drop_finished(result: DropResult) -> void:
 		safe.orb_id = session.run.drop["orb_id"]
 		safe.outcome = DropResult.ABORTED
 		session.run.resolve(safe)
-	act("")
+	# Settled and saved at once, so leaving now cannot change the outcome. The
+	# board stays up for a moment so that the player sees how it ended.
+	session.commit("")
+	if board.linger_s <= 0.0:
+		_show_settled()
+		return
+	if _screen is PlayScreen:
+		(_screen as PlayScreen).show_landed()
+	get_tree().create_timer(board.linger_s).timeout.connect(_show_settled)
+
+
+func _show_settled() -> void:
+	if session.run != null and _page == "run":
+		_play_changes()
+		refresh()
 
 
 # --- Overlays ----------------------------------------------------------------

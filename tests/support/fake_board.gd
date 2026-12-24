@@ -85,6 +85,7 @@ func _process(delta: float) -> void:
 
 func _draw_view() -> void:
 	var s: Vector2 = _view.size
+	_view.draw_style_box(UiKit.box(UiKit.VAULT, UiKit.BRASS, 4, 8), Rect2(Vector2.ZERO, s))
 	for y: int in 9:
 		for x: int in 7 - y % 2:
 			var p: Vector2 = Vector2((x + 0.5 + 0.5 * (y % 2)) / 7.0 * s.x, s.y * (0.16 + 0.075 * y))

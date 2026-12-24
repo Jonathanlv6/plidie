@@ -14,7 +14,7 @@ static func available() -> bool:
 
 static func _tell(method: String, args: Array) -> void:
 	var a: Node = _audio()
-	if a != null and a.has_method(method):
+	if a != null and a.is_node_ready() and a.has_method(method):
 		a.callv(method, args)
 
 
@@ -28,6 +28,11 @@ static func bank(credits: int) -> void:
 
 static func track(name: String) -> void:
 	_tell("set_track", [name])
+
+
+## The launcher's power, 0 to 1. 0 is silent.
+static func charge(amount: float) -> void:
+	_tell("set_charge", [amount])
 
 
 static func calm(on: bool) -> void:
