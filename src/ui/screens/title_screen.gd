@@ -3,6 +3,7 @@ extends Screen
 
 
 func build() -> void:
+	add_child(TitlePoster.new())
 	var h: HBoxContainer = UiKit.row(80)
 	add_child(h)
 	var left: VBoxContainer = UiKit.column(18)
