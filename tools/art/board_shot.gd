@@ -71,7 +71,7 @@ func _sync(orb: Dictionary) -> void:
 	for o in sim.orbs:
 		if not views.has(o.sim_id):
 			views[o.sim_id] = OrbView.create(orb.material, orb.finish, orb.pattern_seed, orb.float, o.r * BoardArt.PX)
-			art.add_child(views[o.sim_id])
+			art.orbs.add_child(views[o.sim_id])
 			last[o.sim_id] = [Vector2(o.x, o.y), o.angle]
 		var v: OrbView = views[o.sim_id]
 		v.visible = o.outcome == ""
