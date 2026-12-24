@@ -226,11 +226,19 @@ func _check_heard() -> void:
 	_ok(banks == 4, "4 payouts, heard %d" % banks)
 
 
+## These runs are about the game after the tutorial, which has its own test.
+func _skip_tutorial() -> void:
+	app.session.profile.tutorial_done = true
+	app.close_all_overlays()
+	app.refresh()
+
+
 func _open() -> void:
 	app = App.new()
 	app.configure(save_path, settings_path, FakeBoard.new(RulesConfig.load_default()))
 	(app.board as FakeBoard).play_time = 0.6
 	root.add_child(app)
+	_skip_tutorial()
 	await _wait(4)
 
 

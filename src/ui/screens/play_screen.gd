@@ -61,23 +61,27 @@ func _build_left(parent: Node, r: RunState) -> void:
 	var v: VBoxContainer = UiKit.column(18)
 	v.custom_minimum_size.x = 430
 	parent.add_child(v)
-	v.add_child(UiKit.label("Floor %d of %d" % [r.floor_index + 1, app.cfg.floor_count()], 24, UiKit.MUTED))
+	if app.tutorial != null:
+		v.add_child(UiKit.label("Tutorial", 24, UiKit.MUTED))
+	else:
+		v.add_child(UiKit.label("Floor %d of %d" % [r.floor_index + 1, r.cfg.floor_count()], 24, UiKit.MUTED))
 	v.add_child(UiKit.heading(r.floor_data()["name"], 48))
 	var q: VBoxContainer = UiKit.card(v)
-	q.add_child(UiKit.fact("Floor quota", UiKit.ac(r.quota())))
+	q.get_parent().name = "TargetCard"
+	q.add_child(UiKit.fact("Target", UiKit.ac(r.quota())))
 	var bar: ProgressBar = ProgressBar.new()
 	bar.custom_minimum_size.y = 26
 	bar.show_percentage = false
 	bar.max_value = r.quota()
 	bar.value = r.floor_banked
 	q.add_child(bar)
-	q.add_child(UiKit.fact("Banked here", UiKit.ac(r.floor_banked), UiKit.GREEN if r.quota_met() else UiKit.NIXIE))
+	q.add_child(UiKit.fact("Banked so far", UiKit.ac(r.floor_banked), UiKit.GREEN if r.quota_met() else UiKit.NIXIE))
 	if r.quota_met():
-		q.add_child(UiKit.label("Quota met", 24, UiKit.GREEN))
+		q.add_child(UiKit.label("Target reached", 24, UiKit.GREEN))
 	var c: VBoxContainer = UiKit.card(v)
-	c.add_child(UiKit.fact("Run credits", UiKit.ac(r.ledger), UiKit.NIXIE))
+	c.add_child(UiKit.fact("Credits this run", UiKit.ac(r.ledger), UiKit.NIXIE))
 	c.add_child(UiKit.fact("Drops left", str(r.drops_left)))
-	var f: HBoxContainer = UiKit.fact("Fuse", "%.1f s" % float(r.floor_data()["fuse_s"]))
+	var f: HBoxContainer = UiKit.fact("Time left", "%.1f s" % float(r.floor_data()["fuse_s"]))
 	_fuse = f.get_child(1)
 	c.add_child(f)
 	if not r.relics.is_empty():
@@ -123,13 +127,19 @@ func _build_picker(parent: Node, r: RunState) -> void:
 		b.toggle_mode = true
 		b.button_pressed = o.id == selected
 		list.add_child(b)
-	if not app.board.aim().is_empty() and app.needs_aim_hint():
+	if not app.board.aim().is_empty() and app.needs_aim_hint() and app.tutorial == null:
 		_hint = UiKit.label("Move the launcher or drag the arrow first. Every spot bounces differently.", 24, UiKit.GOLD, true)
 		v.add_child(_hint)
 	if r.belt.has("foam") or r.foam_armed:
 		v.add_child(UiKit.button("Shatter-Foam ready" if r.foam_armed else "Use Shatter-Foam Coat", func() -> void: app.act(r.arm_foam()), "Foam", "armed" if r.foam_armed else ""))
 	if r.quota_met():
 		v.add_child(UiKit.button("Finish the floor", func() -> void: app.act(r.finish_floor()), "Finish"))
+	if app.cfg == r.cfg and int(r.floor_data().get("risk_pegs", 0)) > 0:
+		hint(v, "risk_peg", "Red risk pegs double the drop, but one hit in seven or so shatters the orb.")
+	if not r.belt.is_empty():
+		hint(v, "belt", "You have belt items. Their buttons appear during a drop, or here if they are used before one.")
+	if not r.carried.is_empty():
+		hint(v, "carrying", "This orb carries its multiplier into the next drop. Lose it, or miss the target, and that is gone too.")
 	_go = UiKit.primary(UiKit.button("Launch", app.board.request_launch))
 	_go.add_theme_font_size_override("font_size", 40)
 	_go.custom_minimum_size.y = 104
@@ -196,6 +206,7 @@ func _build_dropping(parent: Node, r: RunState) -> void:
 	v.custom_minimum_size.x = 540
 	parent.add_child(v)
 	var y: VBoxContainer = UiKit.card(v, 0, UiKit.BRASS)
+	y.get_parent().name = "ValueCard"
 	_live_title = UiKit.label("If it lands now", 24, UiKit.MUTED, true)
 	y.add_child(_live_title)
 	_live = UiKit.number(UiKit.ac(r.live_yield([{}])), 64)
@@ -229,7 +240,7 @@ func _build_nudges(parent: Node, r: RunState) -> void:
 		for i: int in ways.size():
 			(h.get_child(i) as Button).text = "%s  %s" % [ways[i][1], Controls.keys(ways[i][0], app.using_pad)]
 	for way: Array in ways:
-		var b: Button = UiKit.button("", app.board.nudge.bind(way[2]), way[0])
+		var b: Button = UiKit.button("", app.nudge.bind(way[2]), way[0])
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 72
@@ -276,7 +287,7 @@ func _on_live(live: Dictionary) -> void:
 
 ## Before the buttons see it, so that the arrow keys nudge instead of moving focus.
 func _input(event: InputEvent) -> void:
-	if app.run() != null and app.run().state == RunState.CHOOSE_ORB and not app.has_overlay() and event.is_action_pressed("launch"):
+	if app.run() != null and app.run().state == RunState.CHOOSE_ORB and not app.is_blocked() and event.is_action_pressed("launch"):
 		get_viewport().set_input_as_handled()
 		app.board.request_launch()
 		return
@@ -284,7 +295,7 @@ func _input(event: InputEvent) -> void:
 		return
 	for pair: Array in [["nudge_left", Vector2.LEFT], ["nudge_right", Vector2.RIGHT], ["nudge_up", Vector2.UP]]:
 		if event.is_action_pressed(pair[0]):
-			app.board.nudge(pair[1])
+			app.nudge(pair[1])
 			get_viewport().set_input_as_handled()
 			return
 	for i: int in _usable.size():
@@ -308,6 +319,7 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	v.add_child(h)
 	var after: int = r.floor_banked + int(d["bank"])
 	var b: VBoxContainer = _option(h, UiKit.GREEN)
+	b.get_parent().name = "BankCard"
 	b.add_child(UiKit.heading("Bank it", 44, UiKit.GREEN))
 	b.add_child(UiKit.number("+" + UiKit.ac(d["bank"]), 48, UiKit.GREEN))
 	b.add_child(UiKit.fact("Floor total after", "%s of %s" % [after, UiKit.ac(r.quota())], UiKit.GREEN if after >= r.quota() else UiKit.IVORY))
@@ -316,6 +328,7 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	b.add_child(UiKit.button("Bank " + UiKit.ac(d["bank"]), func() -> void: app.act(r.bank()), "Bank"))
 	var block: String = r.risk_block()
 	var k: VBoxContainer = _option(h, UiKit.RED if block == "" else UiKit.BRASS_DIM)
+	k.get_parent().name = "RiskCard"
 	k.add_child(UiKit.heading("Risk it", 44, UiKit.AMBER))
 	k.add_child(UiKit.number("x%.2f next drop" % float(d["carry"]), 48, UiKit.AMBER))
 	k.add_child(UiKit.fact("Next drop starts at", UiKit.ac(d["next_base"]), UiKit.AMBER))
@@ -325,7 +338,7 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	else:
 		k.add_child(UiKit.label("Only the multiplier carries over. Flat credits from a drop never do.", 24, UiKit.IVORY, true))
 	var paid: int = Formulas.shards(app.cfg, o, "furnace")
-	k.add_child(UiKit.label("Lose the next drop, or miss the quota, and you lose the orb (worth %s) and everything it carries. You would get about %d shards." % [UiKit.ac(o.value), paid], 24, UiKit.RED, true))
+	k.add_child(UiKit.label("Lose the next drop, or miss the target, and you lose the orb (worth %s) and everything it carries. You would get about %d shards." % [UiKit.ac(o.value), paid], 24, UiKit.RED, true))
 	k.add_child(UiKit.spacer())
 	if block != "":
 		k.add_child(UiKit.label("Not possible: %s." % block, 24, UiKit.MUTED, true))

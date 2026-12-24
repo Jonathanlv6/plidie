@@ -15,6 +15,7 @@ func _open() -> void:
 	root.add_child(app)
 	app.board.drop_finished.connect(func(r: DropResult) -> void:
 		ended[r.drop_id] = int(ended.get(r.drop_id, 0)) + 1)
+	_skip_tutorial()
 	await _wait(4)
 
 

@@ -14,8 +14,13 @@ func build() -> void:
 	left.add_child(UiKit.label("", 10))
 	if app.run() != null:
 		left.add_child(UiKit.button("Continue run (floor %d)" % (app.run().floor_index + 1), app.go.bind("run"), "Continue"))
+	elif not app.session.profile.tutorial_done:
+		# The first time, playing starts with the guided run.
+		left.add_child(UiKit.button("Play", app.open_tutorial, "Play"))
 	else:
 		left.add_child(UiKit.button("New run", app.go.bind("loadout"), "NewRun"))
+	if app.run() != null or app.session.profile.tutorial_done:
+		left.add_child(UiKit.button("Tutorial" if app.session.profile.tutorial_saved.is_empty() else "Continue the tutorial", app.open_tutorial, "Tutorial"))
 	left.add_child(UiKit.button("Collection", app.go.bind("collection")))
 	left.add_child(UiKit.button("Settings", app.open_settings))
 	left.add_child(UiKit.button("Quit", app.quit_game))
@@ -25,7 +30,7 @@ func build() -> void:
 	h.add_child(side)
 	var p: Profile = app.session.profile
 	var c: VBoxContainer = UiKit.card(side, 560)
-	c.add_child(UiKit.heading("Your vault", 36))
+	c.add_child(UiKit.heading("What you own", 36))
 	c.add_child(UiKit.fact("Credits", UiKit.ac(p.credits), UiKit.NIXIE))
 	c.add_child(UiKit.fact("Shards", str(p.shards), UiKit.NIXIE))
 	c.add_child(UiKit.fact("Orbs", str(p.vault.size())))

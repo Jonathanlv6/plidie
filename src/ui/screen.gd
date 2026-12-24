@@ -23,6 +23,18 @@ func build() -> void:
 	pass
 
 
+## A one-time explanation, shown the first time something new appears.
+func hint(parent: Node, id: String, text: String) -> void:
+	if app.tutorial != null or app.session.profile.seen.has(id):
+		return
+	app.showing_hint(id)
+	var p: PanelContainer = PanelContainer.new()
+	p.name = "Hint_" + id
+	p.add_theme_stylebox_override("panel", UiKit.box(Color("2b2413"), UiKit.GOLD, 2, 14))
+	parent.add_child(p)
+	p.add_child(UiKit.label(text, 24, UiKit.IVORY, true))
+
+
 ## Title on the left, something small on the right.
 func header(parent: Node, title: String, note: String = "") -> void:
 	var h: HBoxContainer = UiKit.row()
@@ -43,7 +55,7 @@ static func orb_title(cfg: RulesConfig, o: Dictionary) -> String:
 
 static func orb_detail(cfg: RulesConfig, o: Dictionary) -> String:
 	var special: String = OrbIcon.pattern_name(o)
-	return "%s%s\nPattern #%03d   Float %.4f" % [cfg.section("finishes")[o["finish"]]["name"], ": " + special if special != "" else "", o["pattern_seed"], o["float"]]
+	return "%s%s\nPattern #%03d   Wear %.4f" % [cfg.section("finishes")[o["finish"]]["name"], ": " + special if special != "" else "", o["pattern_seed"], o["float"]]
 
 
 ## Icon, name, details and value side by side.

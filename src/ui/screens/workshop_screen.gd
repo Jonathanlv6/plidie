@@ -9,7 +9,8 @@ func build() -> void:
 	var v: VBoxContainer = UiKit.column(16)
 	add_child(v)
 	header(v, "Workshop", UiKit.ac(r.ledger))
-	v.add_child(UiKit.label("Spending here never undoes quota progress. It does lower what you take home.", 24, UiKit.MUTED, true))
+	v.add_child(UiKit.label("What you spend here comes out of what you take home.", 24, UiKit.MUTED, true))
+	hint(v, "workshop", "Pegs change the board for this run. Relics work all run long. Belt items are used once, during or before a drop.")
 	var h: HBoxContainer = UiKit.row(24)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(h)
@@ -17,6 +18,10 @@ func build() -> void:
 	for i: int in w["draft"].size():
 		var id: String = w["draft"][i]
 		_offer(a, app.cfg.section("pegs")[id], "Free", "draft%d" % i, _place.bind("draft", i), w["draft_done"])
+	if app.tutorial != null:
+		# The first visit is only about the free peg.
+		h.add_child(UiKit.spacer())
+		return
 	var b: VBoxContainer = _section(h, "Pegs for sale")
 	var swap: int = Workshop.cost(r, "swap")
 	for i: int in w["pegs"].size():
@@ -88,7 +93,9 @@ func _place(mode: String, index: int) -> void:
 	for socket: String in r.sockets:
 		var now: String = r.sockets[socket]
 		prices[socket] = 0 if mode == "draft" else Workshop.cost(r, "remove" if mode == "remove" else Workshop.service_for(r, socket))
-		if now == "" and (mode == "remove" or not r.capabilities.has("peg_add")):
+		if app.tutorial != null and not Practice.PEG_SPOTS.has(socket):
+			blocked[socket] = "Pick a peg in the top row this time."
+		elif now == "" and (mode == "remove" or not r.capabilities.has("peg_add")):
 			blocked[socket] = "There is no peg here."
 		elif mode != "remove" and now == new_peg:
 			blocked[socket] = "That peg is already here."
@@ -107,7 +114,7 @@ func _place(mode: String, index: int) -> void:
 	app.open_overlay(title, func(col: VBoxContainer) -> void:
 		var h: HBoxContainer = UiKit.row(32)
 		col.add_child(h)
-		var next_floor: Dictionary = app.cfg.floors()[mini(r.floor_index + 1, app.cfg.floor_count() - 1)]
+		var next_floor: Dictionary = r.cfg.floors()[mini(r.floor_index + 1, r.cfg.floor_count() - 1)]
 		var map: BoardMap = BoardMap.make(r.sockets, blocked, int(next_floor["risk_pegs"]))
 		h.add_child(map)
 		var side: VBoxContainer = UiKit.column(14)
@@ -132,7 +139,7 @@ func _place(mode: String, index: int) -> void:
 		map.looked_at.connect(look)
 		map.picked.connect(choose)
 		side.add_child(UiKit.spacer())
-		side.add_child(UiKit.label("The map shows the next floor. Its red risk pegs belong to the cabinet and can't be changed.", 22, UiKit.MUTED, true))
+		side.add_child(UiKit.label("Pick a peg in the top row. Nearly every orb passes there." if app.tutorial != null else "The map shows the next floor. Its red risk pegs belong to the cabinet and can't be changed.", 22, UiKit.MUTED, true))
 		side.add_child(UiKit.with_sound(UiKit.button("Cancel", app.close_overlay), "ui_back"))
 		look.call(r.sockets.keys()[0]), app.close_overlay, 1290)
 
