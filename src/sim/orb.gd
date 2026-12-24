@@ -19,6 +19,7 @@ var add_mult := 0.0
 var comp_mult := 1.0
 var chute_mult := 0.0
 var peg_hits := 0
+var risk_survived := 0
 var outcome := ""    ## Empty while moving.
 var cause := ""
 var last_element := ""
@@ -43,7 +44,7 @@ func copy() -> Orb:
 	o.x = x; o.y = y; o.vx = vx; o.vy = vy; o.spin = spin; o.angle = angle
 	o.r = r; o.mass = mass; o.share = share
 	o.flat_ac = flat_ac; o.add_mult = add_mult; o.comp_mult = comp_mult; o.chute_mult = chute_mult
-	o.peg_hits = peg_hits; o.outcome = outcome; o.cause = cause; o.last_element = last_element
+	o.peg_hits = peg_hits; o.risk_survived = risk_survived; o.outcome = outcome; o.cause = cause; o.last_element = last_element
 	o.end_tick = end_tick; o.miss_mm = miss_mm
 	o.held_until = held_until; o.held_by = held_by; o.ignore_until = ignore_until
 	o.stall_x = stall_x; o.stall_y = stall_y; o.stall_ticks = stall_ticks

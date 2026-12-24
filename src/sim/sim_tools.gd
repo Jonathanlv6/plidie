@@ -1,8 +1,9 @@
 class_name SimTools
 ## Things built on top of BoardSim: aim preview, slow-motion probe, replays.
 
-## The start of the real path: one bounce plus a short stub, never the full drop.
-static func preview(config: Dictionary, x: float, angle: float, speed: float, spin: float) -> PackedVector2Array:
+## The start of the real path: one bounce (or more, with an upgrade) plus a
+## short stub, never the full drop.
+static func preview(config: Dictionary, x: float, angle: float, speed: float, spin: float, bounces := 1) -> PackedVector2Array:
 	var T := GameData.tuning()
 	var sim := BoardSim.new(config)
 	sim.launch(x, angle, speed, spin)
@@ -10,8 +11,10 @@ static func preview(config: Dictionary, x: float, angle: float, speed: float, sp
 	var o := sim.orbs[0]
 	var length := 0.0
 	var stub := -1
+	var longest: float = T.preview_length + 3.0 * (bounces - 1)
+	var left := bounces
 	pts.append(Vector2(o.x, o.y))
-	while not sim.finished and length < T.preview_length and stub != 0:
+	while not sim.finished and length < longest and stub != 0:
 		var px := o.x
 		var py := o.y
 		sim.step()
@@ -22,6 +25,8 @@ static func preview(config: Dictionary, x: float, angle: float, speed: float, sp
 		else:
 			for e in sim.events:
 				if e.type == "impact":
+					left -= 1
+				if left == 0:
 					stub = int(T.preview_stub_ticks)
 		if o.outcome != "":
 			break
@@ -63,7 +68,10 @@ static func open_replay(r: Dictionary) -> BoardSim:
 static func replay_inputs(sim: BoardSim, r: Dictionary) -> void:
 	for i: Dictionary in r.inputs:
 		if int(i.tick) == sim.tick:
-			sim.nudge(int(i.nudge))
+			if i["do"] == "nudge":
+				sim.nudge(int(i.value))
+			else:
+				sim.command(i["do"], i.value)
 
 ## Runs a replay to its end. Returns true if every bit matched.
 static func verify(r: Dictionary) -> bool:

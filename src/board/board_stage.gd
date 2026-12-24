@@ -19,6 +19,7 @@ const FREEZE := {"risk_survived": [0.048, 6.0], "shatter": [0.075, 11.0], "chute
 const SPARKS := {"brass": Color("ffd98a"), "steel": Color("dfe9ff"), "glass": Color("a8fff4")}
 
 var shake_scale := 1.0         ## For a settings slider. 0 turns shake off.
+var paused := false
 var slowmo_enabled := true     ## For a settings switch.
 var mode := Mode.EMPTY
 var config := {}
@@ -84,6 +85,17 @@ func launch() -> bool:
 func nudge(dir: BoardSim.Nudge) -> bool:
 	return mode == Mode.RUNNING and sim.nudge(dir)
 
+## Item effects during a drop: "fuse" (seconds), "nudges" (count), "abort".
+func command(kind: String, value := 0.0) -> bool:
+	return mode == Mode.RUNNING and sim.command(kind, value)
+
+## Leaves the current drop without a result.
+func cancel() -> void:
+	if art != null:
+		art.queue_free()
+		art = null
+	mode = Mode.EMPTY
+
 func play_replay(replay: Dictionary, speed := 1.0) -> void:
 	_replay = replay
 	_replay_speed = speed
@@ -116,14 +128,14 @@ func _open(s: BoardSim) -> void:
 	art.add_child(fx)
 
 func _process(dt: float) -> void:
-	if mode == Mode.EMPTY:
+	if mode == Mode.EMPTY or paused:
 		return
 	match mode:
 		Mode.AIMING:
 			_clock += dt * BoardSim.TICKS
 			if _aim_dirty:
 				_aim_dirty = false
-				fx.preview = SimTools.preview(config, aim.x, aim.angle, aim.speed, aim.spin)
+				fx.preview = SimTools.preview(config, aim.x, aim.angle, aim.speed, aim.spin, int(config.get("preview_bounces", 1)))
 			_views[0].position = Vector2(aim.x, sim.T.launch_y) * PX
 			art.set_machine(BoardSim.chute_x_at(sim.def.raw, sim.floor_cfg, _clock), sim.chute_w, false, sim.kill_y, 0.1)
 		Mode.RUNNING, Mode.REPLAY:
