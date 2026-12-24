@@ -49,7 +49,9 @@ func _play() -> void:
 	await _look("loadout")
 	await _press("Buy")
 	_ok(app.session.profile.vault.size() == 8, "bought an orb")
-	for i: int in 5:
+	_ok(LoadoutScreen.picked.size() == 3 and app._screen.first_focus == "Start", "three free orbs are loaded and Start is ready")
+	await _press("loaner-1")
+	for i: int in 3:
 		await _press(app.session.profile.vault[i].id)
 	await _look("loadout_picked")
 	await _press("Start")
@@ -149,11 +151,6 @@ func _play() -> void:
 	for f: Dictionary in app.cfg.floors():
 		f["quota"] = 250
 	await _press("NewRun")
-	while LoadoutScreen.picked.size() < 3:
-		for o: OwnedOrb in app.session.profile.vault:
-			if not LoadoutScreen.picked.has(o.id):
-				await _press(o.id)
-				break
 	await _press("Start")
 	await _press("Begin")
 	await _drop(_result("incinerated"))

@@ -12,7 +12,8 @@ func build() -> void:
 		orbs = p.lost_log
 	else:
 		for o: OwnedOrb in p.vault + (app.run().hopper if app.run() != null else [] as Array[OwnedOrb]):
-			orbs.append(o.to_dict())
+			if not o.loaner:
+				orbs.append(o.to_dict())
 		orbs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["value"]) > int(b["value"]))
 	var v: VBoxContainer = UiKit.column(20)
 	add_child(v)

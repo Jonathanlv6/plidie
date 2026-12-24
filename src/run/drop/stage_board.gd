@@ -11,6 +11,9 @@ const AIM_SPEED: Dictionary = {"x": 7.0, "angle": 60.0, "speed": 14.0, "spin": 3
 const WHEEL_STEP: float = 0.5
 ## Seconds the launcher keeps humming after the power last changed.
 const HUM: float = 0.3
+## How far the aim arrow reaches at the lowest and highest power, in D.
+const REACH: Vector2 = Vector2(3.4, 10.0)
+const GRAB: float = 1.3
 
 var cfg: RulesConfig
 var stage: BoardStage = BoardStage.new()
@@ -19,6 +22,8 @@ var _spec: DropSpec
 var _active: bool = false
 var _paused: bool = false
 var _hum_left: float = 0.0
+## What the held left button does: "aim", "move" or "".
+var _drag: String = ""
 
 
 func _init(config: RulesConfig) -> void:
@@ -30,6 +35,21 @@ func _init(config: RulesConfig) -> void:
 			live_changed.emit(live))
 	stage.drop_finished.connect(_on_finished)
 	resized.connect(_fit)
+
+
+## A point of the board, given in D, in this control's own pixels.
+func point(at: Vector2) -> Vector2:
+	return stage.position + at * unit()
+
+
+## Pixels per D.
+func unit() -> float:
+	return BoardStage.PX * stage.scale.x
+
+
+## Length of the aim arrow for a power from 0 to 1.
+static func reach(power: float) -> float:
+	return lerpf(REACH.x, REACH.y, power)
 
 
 func _fit() -> void:
@@ -153,6 +173,8 @@ func aim() -> Dictionary:
 	return stage.aim.duplicate()
 
 
+## Only for what the player does: until the first change the board tilts the
+## launcher by itself, a little to either side for each drop.
 func set_aim(to: Dictionary) -> void:
 	var a: Dictionary = stage.aim.duplicate()
 	var power: float = a["speed"]
@@ -199,7 +221,8 @@ func _process(delta: float) -> void:
 		set_aim(change)
 
 
-## Hold the left button to point the launcher, the right one to move it.
+## Drag on the board to point the arrow there: further away is more power. Drag
+## the launcher itself, or use the right button, to move it.
 func _gui_input(event: InputEvent) -> void:
 	if not _can_aim() or not event is InputEventMouse:
 		return
@@ -209,7 +232,16 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif (event as InputEventMouse).button_mask & MOUSE_BUTTON_MASK_LEFT:
 		var way: Vector2 = at - Vector2(stage.aim["x"], GameData.tuning()["launch_y"])
-		set_aim({"angle": rad_to_deg(atan2(way.x, maxf(way.y, 0.01)))})
+		if event is InputEventMouseButton:
+			_drag = "move" if way.length() < GRAB else "aim"
+		if _drag == "move":
+			set_aim({"x": at.x})
+		elif _drag == "aim":
+			var limits: Array = aim_limits()["speed"]
+			set_aim({
+				"angle": rad_to_deg(atan2(way.x, maxf(way.y, 0.01))),
+				"speed": lerpf(limits[0], limits[1], clampf(inverse_lerp(REACH.x, REACH.y, way.length()), 0.0, 1.0)),
+			})
 		accept_event()
 	elif (event as InputEventMouse).button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		set_aim({"x": at.x})

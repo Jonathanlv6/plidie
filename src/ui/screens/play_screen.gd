@@ -13,6 +13,10 @@ var _fuse: Label
 var _nudges: Label
 var _live_title: Label
 var _sliders: Dictionary = {}
+var _launcher: LauncherControls
+var _aim_start: Dictionary = {}
+var _hint: Label
+var _go: Button
 
 
 func build() -> void:
@@ -37,10 +41,20 @@ func build() -> void:
 	h.add_child(app.board)
 	if r.state == RunState.CHOOSE_ORB:
 		app.board.prepare(r.spec_for(selected))
+		_aim_start = app.board.aim()
+		_show_aim()
+		if app.board is StageBoard:
+			_launcher = LauncherControls.make(app)
+			app.board.add_child(_launcher)
 		_build_picker(h, r)
 	else:
 		app.board.live_changed.connect(_on_live)
 		_build_dropping(h, r)
+
+
+func _exit_tree() -> void:
+	if _launcher != null:
+		_launcher.queue_free()
 
 
 func _build_left(parent: Node, r: RunState) -> void:
@@ -66,9 +80,6 @@ func _build_left(parent: Node, r: RunState) -> void:
 	var f: HBoxContainer = UiKit.fact("Fuse", "%.1f s" % float(r.floor_data()["fuse_s"]))
 	_fuse = f.get_child(1)
 	c.add_child(f)
-	var n: HBoxContainer = UiKit.fact("Nudges", str(r.spec_for(selected).nudges))
-	_nudges = n.get_child(1)
-	c.add_child(n)
 	if not r.relics.is_empty():
 		var names: Array[String] = []
 		for id: String in r.relics:
@@ -112,27 +123,34 @@ func _build_picker(parent: Node, r: RunState) -> void:
 		b.toggle_mode = true
 		b.button_pressed = o.id == selected
 		list.add_child(b)
-	if not app.board.aim().is_empty():
-		v.add_child(UiKit.label("Mouse: left-drag aims, right-drag moves, wheel sets power. Keys: A D, Q E, W S, Z C. Shift is finer.", 21, UiKit.MUTED, true))
+	if not app.board.aim().is_empty() and app.needs_aim_hint():
+		_hint = UiKit.label("Move the launcher or drag the arrow first. Every spot bounces differently.", 24, UiKit.GOLD, true)
+		v.add_child(_hint)
 	if r.belt.has("foam") or r.foam_armed:
 		v.add_child(UiKit.button("Shatter-Foam ready" if r.foam_armed else "Use Shatter-Foam Coat", func() -> void: app.act(r.arm_foam()), "Foam", "armed" if r.foam_armed else ""))
 	if r.quota_met():
 		v.add_child(UiKit.button("Finish the floor", func() -> void: app.act(r.finish_floor()), "Finish"))
-	var go: Button = UiKit.button("Launch", app.board.request_launch)
-	go.add_theme_font_size_override("font_size", 34)
-	go.custom_minimum_size.y = 84
-	v.add_child(go)
+	_go = UiKit.primary(UiKit.button("Launch", app.board.request_launch))
+	_go.add_theme_font_size_override("font_size", 40)
+	_go.custom_minimum_size.y = 104
+	v.add_child(_go)
+	app.device_changed.connect(_name_launch)
+	_name_launch()
 
 
-## Sliders for the launcher, which any input can use. The board also takes the
-## mouse, keys and sticks directly.
+func _name_launch() -> void:
+	_go.text = "Launch   (%s)" % Controls.keys("launch", app.using_pad)
+
+
+## The same four settings as on the launcher, as sliders for small changes.
 func _build_aim(parent: Node) -> void:
 	if app.board.aim().is_empty():
 		return
 	var c: VBoxContainer = UiKit.card(parent)
 	c.add_theme_constant_override("separation", 6)
+	c.add_child(UiKit.label("Fine tuning", 24, UiKit.MUTED))
 	var limits: Dictionary = app.board.aim_limits()
-	for row: Array in [["x", "Position", 0.1], ["angle", "Angle", 1.0], ["speed", "Power", 0.25], ["spin", "Spin", 1.0]]:
+	for row: Array in [["x", "Move", 0.1], ["angle", "Aim", 1.0], ["speed", "Power", 0.25], ["spin", "Spin", 1.0]]:
 		var key: String = row[0]
 		var h: HBoxContainer = UiKit.row(14)
 		var name_label: Label = UiKit.label(row[1], 24)
@@ -153,11 +171,16 @@ func _build_aim(parent: Node) -> void:
 		_sliders[key] = [bar, value]
 		bar.value_changed.connect(func(to: float) -> void: app.board.set_aim({key: to}))
 	app.board.aim_changed.connect(_show_aim)
-	_show_aim()
 
 
 func _show_aim() -> void:
 	var a: Dictionary = app.board.aim()
+	if a.is_empty():
+		return
+	if app.needs_aim_hint() and (absf(a["x"] - _aim_start["x"]) > 0.3 or absf(a["angle"] - _aim_start["angle"]) > 3.0):
+		app.mark_seen("aim")
+		if _hint != null:
+			_hint.hide()
 	for key: String in _sliders:
 		(_sliders[key][0] as HSlider).set_value_no_signal(a[key])
 		(_sliders[key][1] as Label).text = ("%+.0f" if key in ["angle", "spin"] else "%.1f") % float(a[key])
@@ -189,7 +212,30 @@ func _build_dropping(parent: Node, r: RunState) -> void:
 			_usable.append(id)
 			v.add_child(UiKit.button("%d: %s (%d)" % [_usable.size(), item["name"], r.belt.count(id)], _use.bind(id), id))
 	v.add_child(UiKit.spacer())
-	v.add_child(UiKit.label("Nudge: A, D, W or arrow keys. Belt: 1 to 3.\nGamepad: shoulder buttons and Y, D-pad for the belt.", 22, UiKit.MUTED, true))
+	_build_nudges(v, r)
+
+
+## Shown only while the orb falls, when it can be used.
+func _build_nudges(parent: Node, r: RunState) -> void:
+	var c: VBoxContainer = UiKit.card(parent, 0, UiKit.BRASS)
+	var f: HBoxContainer = UiKit.fact("Nudges left", str(r.spec_for(selected).nudges), UiKit.NIXIE)
+	_nudges = f.get_child(1)
+	c.add_child(f)
+	c.add_child(UiKit.label("Push the falling orb a little.", 24, UiKit.MUTED, true))
+	var h: HBoxContainer = UiKit.row(12)
+	c.add_child(h)
+	var ways: Array[Array] = [["nudge_left", "←", Vector2.LEFT], ["nudge_up", "↑", Vector2.UP], ["nudge_right", "→", Vector2.RIGHT]]
+	var name_keys: Callable = func() -> void:
+		for i: int in ways.size():
+			(h.get_child(i) as Button).text = "%s  %s" % [ways[i][1], Controls.keys(ways[i][0], app.using_pad)]
+	for way: Array in ways:
+		var b: Button = UiKit.button("", app.board.nudge.bind(way[2]), way[0])
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 72
+		h.add_child(b)
+	name_keys.call()
+	app.device_changed.connect(name_keys)
 
 
 ## The drop is settled; say how it ended while the board is still up.
@@ -230,6 +276,10 @@ func _on_live(live: Dictionary) -> void:
 
 ## Before the buttons see it, so that the arrow keys nudge instead of moving focus.
 func _input(event: InputEvent) -> void:
+	if app.run() != null and app.run().state == RunState.CHOOSE_ORB and not app.has_overlay() and event.is_action_pressed("launch"):
+		get_viewport().set_input_as_handled()
+		app.board.request_launch()
+		return
 	if app.run() == null or app.run().state != RunState.DROPPING or app.has_overlay():
 		return
 	for pair: Array in [["nudge_left", Vector2.LEFT], ["nudge_right", Vector2.RIGHT], ["nudge_up", Vector2.UP]]:

@@ -12,7 +12,6 @@ var profile: Profile
 var run: RunState
 var load_status: String = ""
 var interrupted_drop: bool = false
-var loaners_given: int = 0
 
 
 func _init(config: RulesConfig, save_store: SaveStore) -> void:
@@ -35,8 +34,6 @@ func open(new_seed: int) -> void:
 	if run != null and run.state == RunState.DROPPING:
 		interrupted_drop = true
 		run.resolve_interrupted()
-	if run == null:
-		loaners_given = profile.top_up_loaners()
 	save()
 
 
@@ -78,9 +75,22 @@ func buy_sample() -> String:
 	if run != null:
 		return "finish the run first"
 	var why: String = profile.buy_sample()
-	if why.is_empty():
-		loaners_given = profile.top_up_loaners()
 	return commit(why)
+
+
+## The free orbs offered for the next run, whatever the player owns.
+func loaners() -> Array[OwnedOrb]:
+	var out: Array[OwnedOrb] = []
+	for i: int in cfg.whole("hub", "loaners"):
+		out.append(OwnedOrb.mint_loaner(cfg, i + 1))
+	return out
+
+
+func _loaner(id: String) -> OwnedOrb:
+	for o: OwnedOrb in loaners():
+		if o.id == id:
+			return o
+	return null
 
 
 func start_run(orb_ids: Array[String], capabilities: Array[String], sockets: Dictionary = {}) -> String:
@@ -88,7 +98,7 @@ func start_run(orb_ids: Array[String], capabilities: Array[String], sockets: Dic
 		return "a run is already open"
 	var orbs: Array[OwnedOrb] = []
 	for id: String in orb_ids:
-		var o: OwnedOrb = profile.orb_by_id(id)
+		var o: OwnedOrb = _loaner(id) if id.begins_with(OwnedOrb.LOANER_PREFIX) else profile.orb_by_id(id)
 		if o == null:
 			return "that orb is not in the vault"
 		orbs.append(o)
@@ -109,5 +119,4 @@ func close_run() -> String:
 		return "the run is not over"
 	profile.settle(run)
 	run = null
-	loaners_given = profile.top_up_loaners()
 	return commit("")
