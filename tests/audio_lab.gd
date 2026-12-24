@@ -122,11 +122,11 @@ func _run() -> void:
 	check(count.call("hopper") == sent.call("chute") + sent.call("bypass"), "chute sound %d" % count.call("hopper"))
 	check(count.call("whoosh") == sent.call("furnace") and count.call("grate") == sent.call("furnace"), "furnace sounds %d" % count.call("whoosh"))
 	check(count.call("shatter") == sent.call("shatter"), "shatter sound %d" % count.call("shatter"))
-	if slow:
-		var on := events.filter(func(p: Dictionary) -> bool: return p.type == "slowmo" and p.on)
+	var on := events.filter(func(p: Dictionary) -> bool: return p.type == "slowmo" and p.on)
+	if parts[1] != "shattered":
 		check(on.size() >= 1 and count.call("heartbeat") == on.size() and not audio.is_slowmo(), "slow motion: %d on, heartbeat each time, ended" % on.size())
 	else:
-		check(count.call("heartbeat") == 0, "no slow-motion sounds")
+		check(count.call("heartbeat") == on.size() and not audio.is_slowmo(), "slow motion sounds only with slow motion")
 	check(not audio._in_drop and audio._stem_target.flight == 0.0 and audio._klaxon_rate == 0.0, "drop layers and alarm switched off after the drop")
 	check(audio._warned.is_empty(), "no audio errors")
 	DirAccess.make_dir_recursive_absolute("res://build/audio_lab")

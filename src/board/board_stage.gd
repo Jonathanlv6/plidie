@@ -22,7 +22,8 @@ const SPARKS := {"brass": Color("ffd98a"), "steel": Color("dfe9ff"), "glass": Co
 
 var shake_scale := 1.0         ## For a settings slider. 0 turns shake off.
 var paused := false
-var slowmo_enabled := true     ## For a settings switch.
+var slowmo_enabled := true     ## The deep slow motion with its zoom. For a settings switch.
+var finish_slow_enabled := true ## Slower time just above the chute, so a nudge can be timed. Part of the game, not an effect.
 var mode := Mode.EMPTY
 var config := {}
 var sim: BoardSim
@@ -44,7 +45,11 @@ var _aim_touched := false
 var _slow := false
 var _slow_left := 0.0
 var _slow_wait := 0.0
+var _finish := false           ## An orb is about to reach the chute.
+var _finish_left := 0.0        ## Real seconds of it this drop may still use.
+var _slow_told := false
 var _scale := 1.0
+var _zoom := 0.0
 var _replay := {}
 var _replay_speed := 1.0
 
@@ -123,7 +128,11 @@ func _open(s: BoardSim) -> void:
 	_shake = 0.0
 	_slow = false
 	_slow_wait = 0.0
+	_finish = false
+	_finish_left = sim.T.finish_max_s
+	_slow_told = false
 	_scale = 1.0
+	_zoom = 0.0
 	var types := {}
 	for e in sim.def.elements:
 		types[e.id] = e.type
@@ -150,7 +159,7 @@ func _process(dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt * (12.0 + _shake * 10.0))
 	var jolt := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * shake_scale
 	# Zoom toward the lowest orb during slow motion.
-	var zoom: float = 1.0 + (sim.T.slowmo_zoom - 1.0) * clampf((1.0 - _scale) / (1.0 - sim.T.slowmo_scale), 0.0, 1.0)
+	var zoom: float = 1.0 + (sim.T.slowmo_zoom - 1.0) * _zoom
 	var focus := Vector2(sim.chute_x, sim.def.raw.chute.y) * PX
 	_world.scale = Vector2.ONE * zoom
 	_world.position = focus * (1.0 - zoom) + jolt
@@ -164,7 +173,11 @@ func _advance(dt: float) -> void:
 		_slow_left -= dt
 		if _slow_left <= 0.0:
 			_set_slow(false)
-	_scale = move_toward(_scale, sim.T.slowmo_scale if _slow else 1.0, dt / 0.08)
+	if _finish:
+		_finish_left -= dt
+	# Only the clock slows down. Every physics step stays the same size.
+	_scale = move_toward(_scale, sim.T.slowmo_scale if _slow else sim.T.finish_scale if _finish else 1.0, dt / 0.08)
+	_zoom = move_toward(_zoom, 1.0 if _slow else 0.0, dt / 0.08)
 	_acc += dt * _scale * (_replay_speed if mode == Mode.REPLAY else 1.0)
 	while _acc >= DT and not sim.finished and _freeze <= 0.0:
 		_acc -= DT
@@ -173,15 +186,19 @@ func _advance(dt: float) -> void:
 			SimTools.replay_inputs(sim, _replay)
 		sim.step()
 		_dispatch(sim.events)
+		if mode == Mode.RUNNING and sim.tick % 3 == 0:
+			_finish = finish_slow_enabled and _finish_left > 0.0 and not sim.finished and SimTools.near_chute(sim, _finish)
 		if mode == Mode.RUNNING and slowmo_enabled and config.get("high_stakes", false) and not _slow and _slow_wait <= 0.0 and sim.tick % 6 == 0:
 			if SimTools.photo_finish(sim):
 				_set_slow(true)
+	if sim.finished:
+		_slow = false
+		_finish = false
+	_tell_slow()
 	_draw_state(clampf(_acc / DT, 0.0, 1.0))
 	drop_updated.emit(sim.live())
 	if sim.finished:
 		_clock = sim.clock0 + sim.tick
-		if _slow:
-			_set_slow(false)
 		if mode == Mode.REPLAY:
 			mode = Mode.DONE
 			replay_finished.emit()
@@ -195,7 +212,12 @@ func _set_slow(on: bool) -> void:
 	_slow_left = sim.T.slowmo_max_s
 	if not on:
 		_slow_wait = sim.T.slowmo_cooldown_s
-	board_event.emit({"type": "slowmo", "on": on, "tick": sim.tick})
+
+## One event when time slows, for either reason, and one when it is normal again.
+func _tell_slow() -> void:
+	if _slow_told != (_slow or _finish):
+		_slow_told = not _slow_told
+		board_event.emit({"type": "slowmo", "on": _slow_told, "tick": sim.tick})
 
 func _remember() -> void:
 	for o in sim.orbs:

@@ -74,14 +74,14 @@ var _ny := 0.0
 ## config = {board, orb: {id, material, finish, pattern_seed, float},
 ##   floor: {fuse_s, chute_width, chute_speed, collapse_stage, risk_pegs, nudges},
 ##   peg_changes: {element_id: type}, risk_bonus, absorb_shatters, seed, clock}.
-## Everything has a default.
-func _init(cfg := {}) -> void:
+## Everything has a default. A copy passes `built`, because building a board is slow.
+func _init(cfg := {}, built: BoardDef = null) -> void:
 	if cfg.is_empty() and Engine.is_editor_hint():
 		return
 	config = normalise(cfg)
 	T = GameData.tuning()
 	floor_cfg = config.floor
-	def = BoardDef.build(config.board, config.peg_changes, int(floor_cfg.risk_pegs))
+	def = built if built != null else BoardDef.build(config.board, config.peg_changes, int(floor_cfg.risk_pegs))
 	material = GameData.materials()[config.orb.material]
 	wear = config.orb.float
 	clock0 = int(config.clock)
@@ -234,7 +234,7 @@ func step() -> void:
 
 ## A full copy, for previews and the slow-motion probe.
 func fork() -> BoardSim:
-	var c := BoardSim.new(config)
+	var c := BoardSim.new(config, def)
 	c.tick = tick
 	for o in orbs:
 		c.orbs.append(o.copy())
@@ -245,7 +245,6 @@ func fork() -> BoardSim:
 	c.spent = spent.duplicate(); c.tulip_open_until = tulip_open_until; c.tulip_used = tulip_used.duplicate()
 	c.rng = rng.copy(); c._pending = _pending.duplicate(); c.finished = finished
 	c.launch_params = launch_params; c.inputs = inputs.duplicate(true)
-	c.def = def
 	c._update_machine()
 	return c
 

@@ -55,6 +55,31 @@ static func photo_finish(sim: BoardSim) -> bool:
 			break
 	return false
 
+## True when an orb will be down at the chute's mouth within `finish_window_s`
+## if nobody nudges it. This is when the stage slows time. It runs a copy ahead,
+## so an orb that is about to bounce back up doesn't count. `was` keeps it on a
+## little longer, so it doesn't flicker.
+static func near_chute(sim: BoardSim, was := false) -> bool:
+	var window: float = sim.T.finish_window_s * (1.25 if was else 1.0)
+	var mouth: float = sim.def.raw.chute.y
+	var close := PackedInt32Array()
+	for o in sim.orbs:
+		if o.outcome != "" or o.held_until >= 0 or o.y > mouth:
+			continue
+		if (-o.vy + sqrt(o.vy * o.vy + 2.0 * sim.T.gravity * (mouth - o.y))) / sim.T.gravity <= window:
+			close.append(o.sim_id)
+	if close.is_empty() or sim.finished:
+		return false
+	var f := sim.fork()
+	for i in int(window * BoardSim.TICKS):
+		f.step()
+		for id in close:
+			if f.orbs[id].y >= mouth:
+				return true
+		if f.finished:
+			break
+	return false
+
 static func make_replay(sim: BoardSim) -> Dictionary:
 	return {"format": 1, "physics": BoardSim.PHYSICS_VERSION, "config": sim.config, "launch": sim.launch_params,
 		"inputs": sim.inputs, "ticks": sim.tick, "hash": sim.state_hash()}

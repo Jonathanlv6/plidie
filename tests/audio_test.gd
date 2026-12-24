@@ -172,7 +172,7 @@ func _run() -> void:
 	while audio.is_slowmo():
 		await process_frame
 	var took := Time.get_ticks_msec() - began
-	check(took <= 1150, "slow motion ends by itself after %d ms, with nobody ending it" % took)
+	check(took <= audio.config.slowmo_max_s * 1000.0 + 50.0, "slow motion ends by itself after %d ms, with nobody ending it" % took)
 	await wait(0.5)
 	check(audio._filters.Music.cutoff_hz > 15000.0 and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) + 3.0) < 0.1, "music returns to full level and bandwidth")
 	check(Engine.time_scale == 0.22, "audio leaves the time scale alone")

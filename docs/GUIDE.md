@@ -72,6 +72,8 @@ Every launch gets a tiny wobble (`launch_wobble_x`, `launch_wobble_angle` in `da
 
 Settings to expose: `stage.shake_scale` (0 to 1) and `stage.slowmo_enabled`.
 
+Time slows on every drop just before an orb gets down to the chute, so a person can time a nudge. In `data/tuning.json`, `finish_scale` is the speed (1 turns it off), `finish_window_s` is how much of the drop's own time it covers, and `finish_max_s` is the most real seconds one drop may use. It is separate from `slowmo_enabled`, which is the deeper slow motion with a zoom on high stakes drops. Both slow only the clock, never the physics steps, so seeds and replays are not affected. `SimTools.near_chute(sim)` tells a bot when it is on: a reaction of 0.2 real seconds costs only `0.2 * finish_scale` of the drop's time there. Both send one `slowmo` event when time slows and one when it is normal again.
+
 ### config (rules to board)
 
 Every key is optional.
@@ -87,7 +89,7 @@ Every key is optional.
   "absorb_shatters": 0,                   # how many failed risk pegs the orb survives
   "preview_bounces": 1,
   "seed": 1,                              # decides risk peg rolls
-  "high_stakes": false                    # allows the slow-motion finish
+  "high_stakes": false                    # allows the deep slow motion with a zoom
 }
 ```
 

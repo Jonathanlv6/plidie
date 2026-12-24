@@ -24,7 +24,7 @@ func drop(cfg := {}, x := 9.0, a := 12.0, s := 14.0, w := 5.0, nudges := {}) -> 
 	return sim
 
 func _init() -> void:
-	for t: Callable in [maths, geometry, free_fall, bounce_rule, spin_curve, tunnelling, determinism, golden, replays, forks, preview, fuse, nudges, worn_orbs, risk, items, results, stalls, untouched_launch, dead_centre, stage]:
+	for t: Callable in [maths, geometry, free_fall, bounce_rule, spin_curve, tunnelling, determinism, golden, replays, forks, preview, fuse, nudges, worn_orbs, risk, items, results, stalls, untouched_launch, dead_centre, stage, slow_finish]:
 		var before := fails
 		t.call()
 		print("%s  %s" % ["ok  " if fails == before else "BAD ", t.get_method()])
@@ -326,3 +326,50 @@ func stage() -> void:
 	for i in 4000: st._process(1.0 / 60.0)
 	ok(ended[0] and st.sim.state_hash() == got.done[0].state_hash and got.done.size() == 1, "replay matches")
 	st.free()
+
+## Plays one drop through the stage at 60 frames a second. Nudges at the first frame after each given tick.
+func staged(i: int, slow: bool, nudge_at := []) -> Dictionary:
+	var st := BoardStage.new()
+	var seen := {"on": 0, "off": 0, "slow_s": 0.0, "real_s": 0.0, "is_on": false}
+	st.board_event.connect(func(e: Dictionary) -> void:
+		if e.type == "slowmo":
+			seen["on" if e.on else "off"] += 1
+			seen.is_on = e.on)
+	st.finish_slow_enabled = slow
+	st.prepare({"seed": i * 37, "clock": i * 131, "floor": GameData.floors()[i % 3], "orb": {"material": ["brass", "steel", "glass"][i % 3], "float": 0.4 if i % 4 else 0.95}})
+	st.set_aim(3.0 + i * 0.7, -30.0 + i * 3.0, 10.0 + i * 0.5, 0.0)
+	st.launch()
+	var left := nudge_at.duplicate()
+	while st.mode == BoardStage.Mode.RUNNING:
+		if not left.is_empty() and st.sim.tick >= left[0]:
+			left.pop_front()
+			st.nudge(BoardSim.Nudge.LEFT)
+		st._process(1.0 / 60.0)
+		seen.real_s += 1.0 / 60.0
+		if seen.is_on: seen.slow_s += 1.0 / 60.0
+	seen.hash = st.sim.state_hash()
+	seen.ticks = st.sim.tick
+	seen.outcome = st.sim.result().outcome
+	seen.replay = st.last_replay
+	st.free()
+	return seen
+
+## Time slows above the chute on every drop. Only the clock: the drop itself stays the same, bit for bit.
+func slow_finish() -> void:
+	var added := 0.0
+	var slowed := 0
+	for i in 20:
+		var a := staged(i, false)
+		var b := staged(i, true)
+		ok(a.on == 0 and a.hash == b.hash and a.ticks == b.ticks, "drop %d is the same with and without it" % i)
+		ok(b.on == b.off, "drop %d ends its slow time" % i)
+		ok(b.slow_s <= GameData.tuning().finish_max_s + 0.2, "drop %d is slow for %.2f s" % [i, b.slow_s])
+		if b.outcome in ["chute", "incinerated"]:
+			ok(b.on >= 1, "drop %d slows down before it lands" % i)
+			slowed += 1
+		added += b.real_s - a.real_s
+		# Nudged in slow time: the replay plays at any speed and matches.
+		var c := staged(i, true, [100, 260])
+		ok(SimTools.verify(JSON.parse_string(JSON.stringify(c.replay, "", true, true))), "nudged drop %d replays" % i)
+	ok(slowed >= 10, "enough drops reach the chute's height: %d" % slowed)
+	ok(added / 20.0 < 1.2, "it adds %.2f s to a drop on average" % (added / 20.0))

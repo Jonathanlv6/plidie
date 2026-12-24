@@ -17,5 +17,6 @@
   "stall_speed": 0.5, "stall_move": 0.2, "stall_ticks_1": 72, "stall_ticks_2": 180, "stall_puff": 1.8, "stall_flush": 3.2,
   "cleave_float": 0.65, "cleave_speed": 5.5, "cleave_ignore_ticks": 10, "max_generation": 2, "max_pieces": 6, "max_orbs": 60,
   "risk_reference_toughness": 12.5, "risk_float_base": 0.7, "risk_float_slope": 0.6, "risk_min": 0.03, "risk_max": 0.65, "cleave_save_chance": 0.5,
-  "slowmo_scale": 0.22, "slowmo_distance": 1.5, "slowmo_probe_ticks": 54, "slowmo_max_s": 1.1, "slowmo_cooldown_s": 2.5, "slowmo_zoom": 1.25
+  "slowmo_scale": 0.22, "slowmo_distance": 1.5, "slowmo_probe_ticks": 54, "slowmo_max_s": 1.1, "slowmo_cooldown_s": 2.5, "slowmo_zoom": 1.25,
+  "finish_scale": 0.3, "finish_window_s": 0.3, "finish_max_s": 2.0
 }

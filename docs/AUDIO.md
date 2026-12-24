@@ -30,4 +30,4 @@ These events make no sound of their own: `score` (its impact already played), `f
 - At most 10 chimes sound at once. Extra hits play quieter bodies instead.
 - The gameplay layers centre on D and avoid F and F#, because the chimes use both.
 - The three gameplay layers must stay exactly the same length: 3,072,000 samples at 48 kHz (24 bars at 90 BPM). Beat 1 is 25 ms in.
-- Slow motion lasts at most 1.1 real seconds, even if nobody ends it.
+- Slow motion plays once on nearly every drop, for about a second just above the chute. Its sound lasts at most 1.8 real seconds, even if nobody ends it.
