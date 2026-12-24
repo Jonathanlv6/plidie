@@ -6,6 +6,7 @@ Everything is generated from code, so it can be changed and rebuilt.
 | --- | --- |
 | `board/board_art.gd` | `BoardArt`: draws a whole cabinet, with its moving chute, fire, lit pegs and tulips |
 | `board/*.png`, `pegs/*.png` | Sprites. Each origin is the collider's centre |
+| `pegs/stud.png` | An open stud: drawn wherever the type is `empty`, so also where a peg was removed |
 | `orbs/orb_view.gd` | `OrbView`: one rolling orb |
 | `orbs/orb.gdshader` | 3 materials, 16 finishes, pattern seeds, wear and cracks |
 | `orbs/orb_finishes.gd` | `OrbFinishes`: finish ids, names, and the seeds with a named look |
