@@ -1,7 +1,7 @@
 name: tests
 on:
   push:
-    branches: [main]
+    branches: [full-version]
   pull_request:
 permissions:
   contents: read
@@ -20,3 +20,4 @@ jobs:
           echo "GODOT=$(ls "$RUNNER_TEMP"/godot/Godot_v4.8-stable_linux.x86_64)" >> "$GITHUB_ENV"
       - run: '"$GODOT" --headless --path . --import'
       - run: tools/gd.sh tests/run_tests.gd
+      - run: tools/gd.sh tests/run_rules_tests.gd

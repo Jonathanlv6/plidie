@@ -3,7 +3,8 @@
 ## Rules
 
 - This repo is meant to be public. Commit only code, data, art and sound made for the game, or whose license allows it. Record the source of any art or sound in `art/CREDITS.md` or `audio/CREDITS.md`. No design research, and no text copied from it.
-- One worktree each. Don't work in someone else's checkout: `git worktree add ../plidie-<part> -b <branch>`. Merge to `main` in small steps, with the tests passing.
+- One worktree each. Don't work in someone else's checkout: `git worktree add ../plidie-<part> -b <branch>`. This version lives on the branch `full-version`, and `main` holds the simple version. Merge to `full-version` in small steps, with the tests passing, and never merge the two into each other.
+- Saves: this version uses `user://save.json` and `user://settings.cfg`. The simple version shares the folder and uses `user://simple_save.json` and `user://simple_settings.cfg`, which must never be written, renamed or removed here.
 - Numbers live in `data/`, not in code.
 - Nothing in `src/sim/` may use `Vector2` maths, `sin`, `cos`, `pow`, `randf`, nodes or the clock. That keeps drops identical everywhere. Use `Det` and `Pcg32`.
 - If a change alters any trajectory, raise `BoardSim.PHYSICS_VERSION` and update the golden hashes (the test prints the new ones).
