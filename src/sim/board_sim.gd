@@ -13,7 +13,7 @@ extends RefCounted
 enum Nudge { LEFT, RIGHT, UP }
 enum Fuse { STANDBY, ARMED, WARMING, CRITICAL, LOCKOUT, OVERDRIVE }
 
-const PHYSICS_VERSION := 2   ## Raise this when a change alters any trajectory.
+const PHYSICS_VERSION := 3   ## Raise this when a change alters any trajectory.
 const TICKS := 120
 const SUBSTEPS := 4
 const DT := 1.0 / 120.0

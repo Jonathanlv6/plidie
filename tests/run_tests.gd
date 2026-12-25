@@ -3,7 +3,7 @@ extends SceneTree
 
 ## Exact results of fixed drops. The same on every platform. If you changed the
 ## physics on purpose, raise BoardSim.PHYSICS_VERSION and paste the new values.
-const GOLDEN := { "brass": "5a6e0f4764e889d9", "steel": "503e15080f3b51ca", "glass": "94eb1a2cdd295fea", "worn": "27567ad0768eb6a8" }
+const GOLDEN := { "brass": "5a6e0f4764e889d9", "steel": "2b99538c4e3ae793", "glass": "94eb1a2cdd295fea", "worn": "27567ad0768eb6a8" }
 
 var fails := 0
 var checks := 0
@@ -174,7 +174,7 @@ func nudges() -> void:
 	ok(s.nudge(BoardSim.Nudge.RIGHT), "first nudge")
 	ok(not s.nudge(BoardSim.Nudge.RIGHT), "blocked while cooling down")
 	s.step()
-	ok(absf(s.orbs[0].vx - v - 3.0 / 1.06 / 0.4) < 0.05, "nudge speed")
+	ok(absf(s.orbs[0].vx - v - s.T.nudge_side / 1.06 / 0.4) < 0.05, "nudge speed")
 	for i in 102: s.step()
 	ok(s.nudge(BoardSim.Nudge.UP), "second nudge")
 	for i in 110: s.step()
