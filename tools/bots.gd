@@ -347,7 +347,10 @@ func _fall(s: BoardSim, run: RunState, real: bool, seen: Dictionary = {}) -> int
 	while not s.finished:
 		var o: Orb = s.orbs[0]
 		if s.tick % 3 == 0 and (nudges or real):
-			slow = slow_left > 0.0 and o.y > 12.0 and SimTools.near_chute(s, slow)
+			if real or checking:
+				slow = slow_left > 0.0 and o.y > 12.0 and SimTools.near_chute(s, slow)
+			else:  # An imagined drop: a guess that is much quicker to work out.
+				slow = slow_left > 0.0 and o.y > LOOK_Y and o.vy > 0.0 and _gap(s, o).y < float(s.T.finish_window_s)
 		var passed: float = BoardSim.DT / pace
 		pace = move_toward(pace, float(s.T.finish_scale) if slow else 1.0, passed / 0.08)
 		shown_s += passed
