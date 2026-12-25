@@ -9,7 +9,17 @@ measurement goes on where it was.
 import json, os, subprocess, sys, time
 import bots
 
-CHUNK, JOBS = 250, 3
+CHUNK, JOBS = 250, 7
+
+
+def change(a, b, mark):
+    """How often the mark comes up without and with nudges, on the same drops."""
+    up = sum(x != mark and y == mark for x, y in zip(a, b))
+    down = sum(x == mark and y != mark for x, y in zip(a, b))
+    n = len(a)
+    diff = (up - down) / n
+    margin = 1.96 * ((up + down) / n - diff ** 2) ** 0.5 / n ** 0.5
+    return "%.1f -> %.1f (%+.1f, margin %.1f)" % (100 * a.count(mark) / n, 100 * b.count(mark) / n, 100 * diff, 100 * margin)
 
 
 def main():
@@ -47,20 +57,19 @@ def main():
 
     for w in dict.fromkeys([base(w) for w in ways] + ways):
         i = [info(w, f) for f in range(3)]
-        print("%-70s shattered %s  time-limit %d  nudges a drop %s  seconds a drop %s  deepest in a peg %.5f  past a wall %.5f" % (
+        print("%-70s shattered %s  time-limit %d  nudges a drop %s  seconds a drop %s, board time %s  risk pegs hit a drop %s  shatters a risk peg hit %s  deepest in a peg %.5f  past a wall %.5f" % (
             w, " / ".join("%.1f%%" % (100 * r["shattered"] / drops) for r in i), sum(r["aborted"] for r in i),
             " / ".join("%.2f" % (r["nudges"] / drops) for r in i), " / ".join("%.1f" % (r["shown_s"] / drops) for r in i),
+            " / ".join("%.2f" % (r["sim_s"] / drops) for r in i), " / ".join("%.3f" % (r["risk_hits"] / drops) for r in i),
+            " / ".join("%.1f%%" % (100 * r["shattered"] / max(1, r["risk_hits"])) for r in i),
             max(r["deepest"] for r in i), max(r["outside"] for r in i)))
     for w in ways:
         cells = []
         for f in range(3):
             a, b = read(base(w), f), read(w, f)
-            up = sum(x < y for x, y in zip(a, b))
-            down = sum(x > y for x, y in zip(a, b))
-            diff = (up - down) / drops
-            margin = 1.96 * ((up + down) / drops - diff ** 2) ** 0.5 / drops ** 0.5
-            cells.append("%.1f -> %.1f (%+.1f, margin %.1f)" % (100 * a.count("1") / drops, 100 * b.count("1") / drops, 100 * diff, 100 * margin))
-        print("%-44s %s" % (w, "   ".join(cells)))
+            cells.append((change(a, b, "1"), change(a, b, "s")))
+        print("%-44s landed    %s" % (w, "   ".join(c[0] for c in cells)))
+        print("%-44s shattered %s" % ("", "   ".join(c[1] for c in cells)))
 
 
 if __name__ == "__main__":

@@ -139,14 +139,14 @@ func _new_run(run_seed: int) -> RunState:
 
 
 ## Plain drops with the same seed, clock and random aim for every way of nudging.
-## Writes one character a drop: 1 when the rules would pay for it. See tools/nudge_lab.py.
+## Writes one character a drop: 1 when the rules would pay for it, s when the orb shattered. See tools/nudge_lab.py.
 func _lab(drops: int, first: int, floor_index: int, path: String) -> void:
 	var run: RunState = _new_run(1)
 	run.floor_index = floor_index
 	run.begin_floor()
 	var config: Dictionary = board.config_for(run.spec_for(run.hopper[0].id))
 	var out: String = ""
-	var info: Dictionary = {"shattered": 0, "aborted": 0, "nudges": 0, "shown_s": 0.0}
+	var info: Dictionary = {"shattered": 0, "aborted": 0, "nudges": 0, "shown_s": 0.0, "sim_s": 0.0, "risk_hits": 0}
 	checking = true
 	for i: int in drops:
 		rng.seed = SeedStream.derive(first + i, "lab")
@@ -159,7 +159,10 @@ func _lab(drops: int, first: int, floor_index: int, path: String) -> void:
 		info["shown_s"] += shown_s
 		if info.has(s.result()["outcome"]):
 			info[s.result()["outcome"]] += 1
-		out += "1" if s.result()["outcome"] in ["chute", "bypass"] else "0"
+		info["sim_s"] += s.tick * BoardSim.DT
+		for o: Orb in s.orbs:
+			info["risk_hits"] += o.risk_survived + int(o.outcome == "shattered")
+		out += {"chute": "1", "bypass": "1", "shattered": "s"}.get(s.result()["outcome"], "0")
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(out)
 	f.close()
