@@ -5,7 +5,7 @@ The whole game in one sentence: drop the ball, hit pegs for coins, land in the b
 ## Rules
 
 - This repo is public. Commit only code, data, art and sound made for the game, or whose license allows it. Record the source of any art or sound in `art/CREDITS.md` or `audio/CREDITS.md`. No design research, and no text copied from it.
-- One worktree each. Don't work in someone else's checkout: `git worktree add ../plidie-<part> -b <branch>`. Merge to `main` in small steps, with the tests passing.
+- One worktree each. Don't work in someone else's checkout: `git worktree add ../plidie-<part> -b <branch>`. This version lives on `main`, and the branch `full-version` holds the full version. Merge to `main` in small steps, with the tests passing, and never merge the two into each other.
 - Numbers live in `data/`, not in code.
 - Nothing in `src/sim/` may use `Vector2` maths, `sin`, `cos`, `pow`, `randf`, nodes or the clock. That keeps drops identical everywhere. Use `Det` and `Pcg32`. (`SimTools.path` returns `Vector2`s, for display only.)
 - If a change alters any path, raise `BoardSim.PHYSICS_VERSION` and update the golden hashes (the test prints the new ones). Changing a level's bucket or pegs changes some hashes too, without a new version.
