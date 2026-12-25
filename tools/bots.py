@@ -110,8 +110,9 @@ def report(bot, rows):
             pct(sum(sum(d["paid"] for d in f["drops"]) == 1 for f in won), len(won)), pct(sum(d["risked"] for d in open_), len(open_)), len(open_)))
         print("    risked %d times; carried drops landed %s of %d" % (
             len(risked), pct(sum(d["paid"] for d in carried), len(carried)), len(carried)))
+    # The time a drop takes includes slow time near the chute; a risked orb slows about 1.3 s more.
     # 12 s to aim, 5 s to bank or risk, 10 s of screens a floor, 40 s a workshop: a guess, not measured.
-    length = sorted(sum(sum(d["s"] + 12 + (5 if d["paid"] else 0) for d in f["drops"]) + 10 + 40 * (i > 0)
+    length = sorted(sum(sum(d["s"] + 1.3 * (d["start"] > 1.0) + 12 + (5 if d["paid"] else 0) for d in f["drops"]) + 10 + 40 * (i > 0)
                         for i, f in enumerate(r["floors"])) / 60 for r in rows)
     print("  run length, partly guessed: middle %.1f min, longest tenth from %.1f min" % (length[n // 2], length[int(.9 * n)]))
     stranded = sum("stranded" in f for r in rows for f in r["floors"])
