@@ -82,3 +82,40 @@ func test_refills_during_a_floor() -> void:
 	play(run, run.usable_orbs()[-1].id, "chute", 1.0)
 	eq(run.risk(), "", "risk")
 	eq(run.usable_orbs().size(), 3, "a risked orb keeps its place")
+
+
+## Runs saved before refills existed say nothing about them.
+func test_no_refill_when_the_save_does_not_say() -> void:
+	var d: Dictionary = started(3).to_dict()
+	d["terms"].erase("refill")
+	d.erase("free_orbs")
+	cfg.section("run")["refill"] = true
+	var run: RunState = RunState.from_dict(d, cfg)
+	eq([run.terms["refill"], run.free_orbs], [false, 0], "as it started")
+	play(run, run.hopper[0].id, "incinerated")
+	eq(run.hopper.size(), 2, "nothing steps in")
+
+
+## Free orbs can't be turned into anything but the pay of a drop.
+func test_refills_make_nothing_to_keep() -> void:
+	cfg.section("run")["refill"] = true
+	for f: Dictionary in cfg.floors():
+		f["quota"] = 100000
+		f["drops"] = 6
+	cfg.section("run")["top_up"] = 3
+	var orbs: Array[OwnedOrb] = []
+	for i: int in 3:
+		orbs.append(OwnedOrb.mint_loaner(cfg, i + 1))
+	var run: RunState = RunState.create(cfg, 7, BoardAdapter.ALL_CAPABILITIES)
+	run.commit_hopper(orbs)
+	run.begin_floor()
+	for i: int in 6:
+		play(run, run.usable_orbs()[0].id, ["incinerated", "shattered", "aborted"][i % 3])
+		if run.state == RunState.DECISION:
+			run.bank()
+	run.acknowledge_floor()
+	eq([run.state, run.shards, run.ledger, run.summary["orbs_kept"], run.summary["orbs_lost"]], [RunState.RUN_LOST, 0, 0, 0, 0], "six lost or pulled out")
+	var p: Profile = Profile.create(cfg, 1)
+	var before: Array = [p.vault.size(), p.credits, p.shards]
+	p.settle(run)
+	eq([p.vault.size(), p.credits, p.shards], before, "nothing reaches the vault")

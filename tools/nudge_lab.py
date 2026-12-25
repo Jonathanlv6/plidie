@@ -3,7 +3,7 @@
 
 tools/nudge_lab.py DROPS "WAY" ["WAY" ...]     a way is options for tools/bots.gd, such as "react=0.3 finish_scale=1"
 
-Half-worn brass, random aim. Results are kept in build/nudges, so a stopped
+Half-worn brass unless a way says orb=glass:0.5, random aim. Waits for power like bots.py. Results are kept in build/nudges, so a stopped
 measurement goes on where it was.
 """
 import json, os, subprocess, sys, time
@@ -17,8 +17,8 @@ def main():
     folder = os.path.join(bots.ROOT, "build", "nudges", bots.fingerprint())
     os.makedirs(folder, exist_ok=True)
 
-    def base(way):  # a wider chute lands more without nudges too, so it has its own base
-        return " ".join(["no_nudge"] + [w for w in way.split() if w.startswith("wider=")])
+    def base(way):  # these change drops without nudges too, so they have their own base
+        return " ".join(["no_nudge"] + [w for w in way.split() if w.startswith(("wider=", "orb="))])
 
     def path(way, floor, first):
         return os.path.join(folder, "%s-%d-%d" % (way.replace(" ", "_").replace("=", "_"), floor, first))
@@ -27,7 +27,7 @@ def main():
             for n in range(0, drops, CHUNK) if not os.path.exists(path(w, f, n))]
     going = []
     while todo or going:
-        while todo and len(going) < JOBS:
+        while todo and len(going) < JOBS and bots.may_start():
             w, f, n = todo.pop(0)
             log = open(path(w, f, n) + ".log", "w")
             going.append((subprocess.Popen(["tools/gd.sh", "tools/bots.gd", "lab=%d" % CHUNK, "first=%d" % n, "floor=%d" % f,

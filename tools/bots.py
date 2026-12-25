@@ -7,11 +7,31 @@ tools/bots.py RUNS SEED [bot=beginner,careless,skilled] [targets=40,60,80] [give
 What each bot does is written at the top of tools/bots.gd. The same runs and
 seed always give the same numbers.
 """
-import glob, hashlib, json, os, statistics as st, subprocess, sys, time
+import glob, hashlib, json, os, re, statistics as st, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHUNK = 10  # fixed, so the skilled bot's memory does not depend on the machine
 JOBS = 5
+
+
+def power_ok():
+    """On a Mac laptop: only on AC power with at least 40% charge. Elsewhere always."""
+    try:
+        text = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
+    except OSError:
+        return True
+    charge = re.search(r"(\d+)%", text)
+    return not charge or ("AC Power" in text and int(charge.group(1)) >= 40)
+
+
+_checked = [-100.0, True]
+
+
+def may_start():
+    """Asked before each batch. Batches already going are left to finish."""
+    if time.time() - _checked[0] > 20:
+        _checked[:] = [time.time(), power_ok()]
+    return _checked[1]
 
 
 def fingerprint():
@@ -34,7 +54,7 @@ def play(bot, runs, seed, extra):
     todo = [(i * CHUNK, f) for i, f in enumerate(files) if not os.path.exists(f)]
     going = []
     while todo or going:
-        while todo and len(going) < JOBS:
+        while todo and len(going) < JOBS and may_start():
             first, out = todo.pop(0)
             log = open(out + ".log", "w")
             going.append((subprocess.Popen(
