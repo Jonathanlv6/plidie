@@ -11,27 +11,29 @@ import glob, hashlib, json, os, re, statistics as st, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHUNK = 10  # fixed, so the skilled bot's memory does not depend on the machine
-JOBS = 5
+JOBS = 3
 
 
-def power_ok():
-    """On a Mac laptop: only on AC power with at least 40% charge. Elsewhere always."""
+_power = {"asked": -100.0, "ok": True, "level": 0}
+
+
+def may_start():
+    """Asked before each batch. On a Mac laptop: only on AC power, and not while the
+    battery still falls. Batches already going are left to finish."""
+    if time.time() - _power["asked"] < 20:
+        return _power["ok"]
+    _power["asked"] = time.time()
     try:
         text = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
     except OSError:
         return True
     charge = re.search(r"(\d+)%", text)
-    return not charge or ("AC Power" in text and int(charge.group(1)) >= 40)
-
-
-_checked = [-100.0, True]
-
-
-def may_start():
-    """Asked before each batch. Batches already going are left to finish."""
-    if time.time() - _checked[0] > 20:
-        _checked[:] = [time.time(), power_ok()]
-    return _checked[1]
+    if charge:
+        level = int(charge.group(1))
+        _power["ok"] = "AC Power" in text and level >= _power["level"]
+        # After a fall, go on once it has risen again from the lowest point.
+        _power["level"] = level if _power["ok"] else min(_power["level"], level + 1)
+    return _power["ok"]
 
 
 def fingerprint():

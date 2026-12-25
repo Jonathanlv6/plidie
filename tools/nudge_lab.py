@@ -9,7 +9,7 @@ measurement goes on where it was.
 import json, os, subprocess, sys, time
 import bots
 
-CHUNK, JOBS = 500, 5
+CHUNK, JOBS = 250, 3
 
 
 def main():
