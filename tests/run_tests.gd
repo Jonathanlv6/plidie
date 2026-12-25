@@ -3,7 +3,7 @@ extends SceneTree
 
 ## Exact results of fixed drops. The same on every platform. If you changed the
 ## physics on purpose, raise BoardSim.PHYSICS_VERSION and paste the new values.
-const GOLDEN := { "plain": "7c560772105b9e32", "pushed": "4335c1db07010b58", "bumpers": "c6e5fade767df9c1", "changed": "f0d12034604ec229" }
+const GOLDEN := { "plain": "7c560772105b9e32", "pushed": "925bfb0b40c9a2f0", "bumpers": "2fcb8d4b1a896463", "changed": "f0d12034604ec229" }
 
 var fails := 0
 var checks := 0

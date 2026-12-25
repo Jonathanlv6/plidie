@@ -1,11 +1,14 @@
 # PliDie
 
-A physics game about dropping precious orbs through a brass machine and getting them out before the furnace does. Built in Godot 4.8.
+Drop the ball, hit pegs for coins, land in the bucket to keep them, and fill the bar before your balls run out. Built in Godot 4.8.
 
-Aim, set power and spin, launch, and nudge the cabinet. Land in the moving chute to bank the orb. Miss, and it burns.
-
-- Play: open the folder in Godot 4.8 and press Run. The game opens on the title screen.
-- Try the board alone: open `src/lab/drop_lab.tscn` and press Run Current Scene.
+- Play: open the folder in Godot 4.8 and press Run.
 - Work on it: read [docs/GUIDE.md](docs/GUIDE.md).
 
-In early development.
+| | Mouse | Keyboard | Gamepad |
+| --- | --- | --- | --- |
+| Move the ball | Move | A D or arrows | Left stick or D-pad |
+| Drop it | Click | Space | A |
+| Push it while it falls | Click left or right of it | A D or arrows | Left stick or D-pad |
+
+This is the simple version. The earlier, bigger game is kept under the tag `full-version-2026-12-25`.

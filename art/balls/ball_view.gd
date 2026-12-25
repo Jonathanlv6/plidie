@@ -65,11 +65,5 @@ func roll_by(moved: Vector2, spin := 0.0) -> void:
 	orientation = orientation.normalized()
 	_push()
 
-func set_flash(v: float) -> void:
-	mat.set_shader_parameter("flash", v)
-
-func set_heat(v: float) -> void:
-	mat.set_shader_parameter("heat", v)
-
 func _push() -> void:
 	mat.set_shader_parameter("roll", Vector4(orientation.x, orientation.y, orientation.z, orientation.w))

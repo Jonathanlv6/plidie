@@ -1,5 +1,5 @@
 {
-  "balls": 6, "pushes": 2, "double_from_level": 3, "double_bucket": 0.62,
+  "balls": 6, "pushes": 2, "double_from_level": 3, "double_bucket": 0.42,
   "prizes": {
     "gold": {"text": "3 gold +10 pegs", "place": "big_gold", "count": 3},
     "pink": {"text": "2 pink pegs", "place": "pink", "count": 2},

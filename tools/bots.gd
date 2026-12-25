@@ -116,7 +116,7 @@ func drop(g: GameState) -> BoardSim:
 	var error := rng.randfn(0.0, skill[1])
 	var slow := false
 	while not sim.finished:
-		if bot != "never" and sim.tick % 3 == 0:
+		if bot != "never" and sim.pushes_left > 0 and sim.tick % 3 == 0:
 			slow = SimTools.near_bucket(sim, slow)
 			if way != 0:
 				# Real seconds: in slow time less of the drop goes by.
