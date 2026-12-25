@@ -335,7 +335,9 @@ func _exit_tree() -> void:
 	for p in find_children("*", "AudioStreamPlayer", false, false):
 		p.stop()
 		p.stream = null
-	OS.delay_msec(60)          # lets the mixer let go, or Godot reports leaks when quitting
+	# Lets the mixer let go, or Godot reports leaks when quitting. With a sound device it
+	# mixes about every 11 ms. Without one, as in tests, only every 91 ms.
+	OS.delay_msec(200 if AudioServer.get_driver_name() == "Dummy" else 60)
 
 # --- Internals -----------------------------------------------------------------------------
 

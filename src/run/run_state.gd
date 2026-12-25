@@ -137,13 +137,13 @@ func orb_by_id(orb_id: String) -> OwnedOrb:
 	return null
 
 
-## How many of these are the player's, not free ones.
 ## Whether a free orb takes this one's place when it is banked or lost now.
 func is_replaced(orb_id: String) -> bool:
 	var rest: int = usable_orbs().filter(func(o: OwnedOrb) -> bool: return o.id != orb_id).size()
 	return terms["refill"] and drops_left > 0 and rest < int(terms["top_up"])
 
 
+## How many of these are the player's, not free ones.
 func own_orbs(orbs: Array[OwnedOrb]) -> int:
 	return orbs.filter(func(o: OwnedOrb) -> bool: return not o.loaner).size()
 
