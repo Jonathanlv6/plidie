@@ -5,3 +5,4 @@ cd "$(dirname "$0")/.." || exit 1
 export HOME="$PWD/build/home"
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
 mkdir -p "$HOME/Library/Application Support"
+touch build/.gdignore # Godot must not import the pictures in here.

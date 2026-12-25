@@ -376,7 +376,6 @@ func _seat_bubble() -> void:
 		_bubble.position = Vector2(mid - _bubble.size.x / 2.0, size.y * 0.78)
 		return
 	var x := board.position.x + board.point(Vector2(board.stage.x, 0)).x
-	var edge := board.position.x + board.point(Vector2.ZERO).x
 	var y := board.position.y + board.point(Vector2(0, 0.85)).y
 	if tip == "push":
 		var ball := board.stage.sim.ball
@@ -384,4 +383,4 @@ func _seat_bubble() -> void:
 		y = board.position.y + board.point(Vector2(0, ball.y - 0.9)).y
 	var gap := 2.1 * BoardStage.PX * board.stage.scale.x
 	_bubble.position = Vector2(x + gap if x < mid else x - gap - _bubble.size.x, y)
-	_bubble.position.x = clampf(_bubble.position.x, edge, size.x - edge - _bubble.size.x)
+	_bubble.position.x = clampf(_bubble.position.x, 16.0, size.x - 16.0 - _bubble.size.x)

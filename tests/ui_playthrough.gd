@@ -85,6 +85,21 @@ func _level_one() -> void:
 	await _wait(1.6)
 	tip("Move the ball, then click!")
 	await _look("level_1")
+	# No tip may cover the ball, wherever the launcher is.
+	var span := BoardSim.launch_range()
+	for id: String in Tips.TEXT:
+		if id == "choose" or id == "push":
+			continue
+		_screen()._show_tip(id)
+		for i in 21:
+			_stage().set_x(lerpf(span.x, span.y, i / 20.0))
+			_screen()._seat_bubble()
+			var b := _screen().board
+			var ball := Rect2(b.position + b.point(Vector2(_stage().x, 1.45)), Vector2.ZERO).grow(0.5 * BoardStage.PX * _stage().scale.x)
+			var bubble := Rect2(_screen()._bubble.position, _screen()._bubble.size)
+			ok(not bubble.intersects(ball) and app.get_viewport_rect().encloses(bubble), "tip %s covers the ball or leaves the window at %.0f" % [id, _stage().x])
+	_stage().set_x(14.0)
+	_screen()._show_tip("move")
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	tip("Move the ball, then press A!")
 	# The three ways to move and drop.
@@ -127,11 +142,12 @@ func _level_one() -> void:
 	ok(_stage().sim.inputs.map(func(i: Dictionary) -> int: return i.dir) == [-1, 1], "a click on the left and the stick push: %s" % [_stage().sim.inputs])
 	await _finish()
 	app.session.seen.erase("fire")
+	GameData.levels()[0].goal -= 500.0
+	app.session.game.bar = 0
 	await _drop("fire")
 	tip("Fire! This ball's coins are gone.")
 	await _look("after_fire")
 	# Run out of balls.
-	GameData.levels()[0].goal -= 500.0
 	app.session.game.bar = 0
 	while app.session.game.phase == GameState.AIM:
 		await _drop("fire")
