@@ -30,6 +30,8 @@ Godot --path . --script tools/lab_shot.gd -- folder   # pictures of a real drop 
 Godot --path .                          # the game, from the title screen (src/ui/app.tscn)
 Godot --path . src/lab/drop_lab.tscn    # Drop Lab, the board alone, for testing
 tools/gd.sh tests/run_rules_tests.gd [name]   # run rules, saving, and every workshop item on the real board
+tools/bots.py 300 1                     # bot play: how often three kinds of player clear each floor (docs/BOTS.md)
+tools/nudge_lab.py 1000 "react=0.3"     # the same drops with and without nudges
 tools/ui_playthrough.sh 1280x800        # every screen on a stand-in board (tests/support/, never in the game)
 tools/ui_playthrough.sh 1280x800 real   # complete runs on the real board. Pictures go to build/shots
 tools/ui_playthrough.sh 1280x800 tutorial   # the tutorial: played, failed, skipped, left, replayed
@@ -147,4 +149,6 @@ The Godot Rapier add-on (v0.36.2) was tested first. It runs on Godot 4.8, and it
 - `App.run()` is the run on screen, so the practice run during the tutorial. The player's own is `app.session.run`.
 - The profile remembers `tutorial_done`, `tutorial_saved` (left halfway) and `seen` (hints and actions that need no more explaining). Older saves without them load.
 - Every run can start with three free brass orbs. They have ids like `loaner-1`, exist for that run only, and never reach the vault.
+- Drops are the limit on a floor, not orbs. While drops are left, `RunState._after_drop` adds free orbs until `top_up` (3) can be dropped. A banked free orb leaves the run, an orb of the player's own rests until the next floor, and a lost one is gone. Screens that count orbs going home use `own_orbs`.
+- A run keeps the rules it started with in `RunState.terms` (targets, drops, `top_up`, `refill`), so changing `data/rules.json` only affects new runs. Runs saved before `terms` existed get `FIRST_TERMS`. `tests/rules/saves/` has a real save of each kind.
 - `Screen.hint(parent, id, text)` explains something new once.

@@ -230,7 +230,7 @@ func risk_block() -> String:
 	if drops_left > 0:
 		return ""
 	if not quota_met():
-		return "no drops left and the quota is not met"
+		return "no drops left and the target is not reached"
 	if is_final_floor():
 		return "there is no later drop to carry into"
 	return ""
@@ -391,7 +391,7 @@ func finish_floor() -> String:
 	if state != CHOOSE_ORB:
 		return _illegal("finish_floor")
 	if not quota_met():
-		return "the quota is not met"
+		return "the target is not reached"
 	_end_floor("stopped")
 	return ""
 

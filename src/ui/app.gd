@@ -535,7 +535,7 @@ func _top_up_text() -> String:
 	if up_to == 0:
 		return ""
 	return " Free brass orbs %s. They are worth little and never come home." % (
-			"take the place of lost and banked ones, so you always have %d to drop" % up_to if refill else "fill you up to %d on each floor" % up_to)
+			"take the place of lost and banked ones, so you always have at least %d to drop" % up_to if refill else "fill you up to %d on each floor" % up_to)
 
 
 func open_help() -> void:

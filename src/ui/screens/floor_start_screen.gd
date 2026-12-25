@@ -16,7 +16,7 @@ func build() -> void:
 	c.add_child(UiKit.fact("Time per drop", "%.1f s" % float(f["fuse_s"])))
 	c.add_child(UiKit.fact("Orbs loaded", str(r.hopper.size())))
 	if r.terms["refill"]:
-		c.add_child(UiKit.label("Free brass orbs take the place of lost and banked ones, so you always have %d to drop." % r.terms["top_up"], 24, UiKit.IVORY, true))
+		c.add_child(UiKit.label("Free brass orbs take the place of lost and banked ones, so you always have at least %d to drop." % r.terms["top_up"], 24, UiKit.IVORY, true))
 	if not r.carried.is_empty():
 		c.add_child(UiKit.fact("Orbs carrying risked value", str(r.carried.size()), UiKit.AMBER))
 	c.add_child(UiKit.label("Miss the target and the run ends. A quarter of this floor's credits are fined, and orbs carrying risked value are lost.", 24, UiKit.MUTED, true))
