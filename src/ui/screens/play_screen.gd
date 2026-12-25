@@ -116,7 +116,14 @@ func _build_picker(parent: Node, r: RunState) -> void:
 	scroll.add_child(pad)
 	pad.add_child(list)
 	v.add_child(scroll)
-	for o: OwnedOrb in r.hopper:
+	if int(r.last_drop.get("stepped_in", 0)) > 0:
+		var news: Label = UiKit.label("A free brass orb took its place.", 24, UiKit.GREEN, true)
+		news.name = "SteppedIn"
+		v.add_child(news)
+		v.move_child(news, 1)
+	# The ones that can be dropped come first.
+	var resting: Array[OwnedOrb] = r.hopper.filter(func(o: OwnedOrb) -> bool: return r.locked.has(o.id))
+	for o: OwnedOrb in r.usable_orbs() + resting:
 		var locked: bool = r.locked.has(o.id)
 		var note: String = "Starts at %s" % UiKit.ac(roundi(Formulas.base_yield(app.cfg, o.value) * r.start_mult(o.id)))
 		if r.carried.has(o.id):
@@ -323,7 +330,7 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	b.add_child(UiKit.heading("Bank it", 44, UiKit.GREEN))
 	b.add_child(UiKit.number("+" + UiKit.ac(d["bank"]), 48, UiKit.GREEN))
 	b.add_child(UiKit.fact("Floor total after", "%s of %s" % [after, UiKit.ac(r.quota())], UiKit.GREEN if after >= r.quota() else UiKit.IVORY))
-	b.add_child(UiKit.label("The orb is done, and a fresh free one takes its place." if o.loaner and r.terms["refill"] else "The orb is safe. It sits out the rest of this floor and is back on the next one.", 24, UiKit.IVORY, true))
+	b.add_child(UiKit.label(bank_text(r, o), 24, UiKit.IVORY, true))
 	b.add_child(UiKit.spacer())
 	b.add_child(UiKit.button("Bank " + UiKit.ac(d["bank"]), func() -> void: app.act(r.bank()), "Bank"))
 	var block: String = r.risk_block()
@@ -343,6 +350,14 @@ func _build_decision(parent: Node, r: RunState) -> void:
 	if block != "":
 		k.add_child(UiKit.label("Not possible: %s." % block, 24, UiKit.MUTED, true))
 	k.add_child(UiKit.button("Risk the orb", func() -> void: app.act(r.risk()), "Risk", block))
+
+
+## What banking means for the orb. A free one only comes back in runs without refills.
+static func bank_text(r: RunState, o: OwnedOrb) -> String:
+	var text: String = "The orb is safe. It sits out the rest of this floor and is back on the next one."
+	if o.loaner and r.terms["refill"]:
+		text = "The orb has done its work."
+	return text + (" A free brass orb takes its place." if r.is_replaced(o.id) else "")
 
 
 func _option(parent: Node, border: Color) -> VBoxContainer:

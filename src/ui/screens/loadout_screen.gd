@@ -83,4 +83,5 @@ func _start() -> void:
 func _intro(high: int) -> String:
 	var free: int = app.cfg.whole("hub", "loaners")
 	var more: String = "Swap in orbs you own" + (", or add more, up to %d." % high if free < high else ".")
-	return "%d free brass orbs are loaded, so you can start right away. %s" % [free, more]
+	var refill: String = " When one is banked or lost, another takes its place." if app.cfg.section("run")["refill"] else ""
+	return "%d free brass orbs are loaded, so you can start right away.%s %s" % [free, refill, more]

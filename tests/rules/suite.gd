@@ -99,3 +99,10 @@ static func remove_files(prefix: String) -> void:
 	for f: String in DirAccess.get_files_at("user://"):
 		if f.begins_with(prefix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+
+
+## Three drops a floor and no refills, for tests that need a floor to run out quickly.
+func short_floors() -> void:
+	cfg.section("run")["refill"] = false
+	for f: Dictionary in cfg.floors():
+		f["drops"] = 3

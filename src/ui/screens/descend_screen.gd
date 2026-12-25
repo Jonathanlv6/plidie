@@ -24,7 +24,7 @@ func build() -> void:
 	a.add_child(UiKit.fact("Own orbs going home", str(r.own_orbs(r.hopper))))
 	a.add_child(UiKit.label("The run ends here as a success.", 24, UiKit.IVORY, true))
 	if not r.carried.is_empty():
-		a.add_child(UiKit.label("%d of your orbs carry risked value. The orbs come home, but that value is given up." % r.carried.size(), 24, UiKit.RED, true))
+		a.add_child(UiKit.label("%d of your orbs carry risked value. If you leave, that value is given up." % r.carried.size(), 24, UiKit.RED, true))
 	a.add_child(UiKit.spacer())
 	a.add_child(UiKit.button("Leave with " + UiKit.ac(r.ledger - tax), func() -> void: app.act(r.extract()), "Extract"))
 	var b: VBoxContainer = _option(h, UiKit.AMBER)

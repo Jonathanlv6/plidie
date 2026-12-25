@@ -139,6 +139,7 @@ func test_cryo_and_overcharge() -> void:
 
 
 func test_tether_keeps_the_orb_and_pays_nothing() -> void:
+	short_floors()
 	open_board()
 	var run: RunState = real_run()
 	launch(run)

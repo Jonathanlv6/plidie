@@ -255,7 +255,7 @@ func _words(id: String) -> String:
 		"chute": return "Land in this moving chute and you keep the orb and get paid. The furnace below destroys it."
 		"nudge": return "This one is going to miss the chute. Nudge it %s: press %s." % [
 				"left" if _wanted == Vector2.LEFT else "right", Controls.keys("nudge_left" if _wanted == Vector2.LEFT else "nudge_right", pad)]
-		"choice": return "It landed! Bank pays you %s now, and the orb rests until the next floor. Risk pays nothing now, but this orb's next drop starts at %s instead of %s." % [
+		"choice": return "It landed! Bank pays you %s now, and this orb is done for the floor. Risk pays nothing now, but this orb's next drop starts at %s instead of %s." % [
 				UiKit.ac(r.decision["bank"]), UiKit.ac(r.decision["next_base"]), UiKit.ac(roundi(Formulas.base_yield(practice.cfg, Practice.ORB_VALUE)))]
 		"target":
 			if r.quota_met():
@@ -275,7 +275,7 @@ func _words(id: String) -> String:
 			if float(_peg_score["flat_ac"]) > 0.0:
 				return "There it is: your %s just added %s to this drop." % [peg["name"], UiKit.ac(roundi(_peg_score["flat_ac"]))]
 			return "There it is: your %s just raised this drop's multiplier by %.2f." % [peg["name"], float(_peg_score["add_mult"])]
-		Practice.RETRY: return "The furnace got that one. In a real run the orb is gone, but practice orbs come back. Try again."
+		Practice.RETRY: return "The furnace got that one. In a real run the orb is gone and the drop is used up. Here you get both back. Try again."
 		Practice.MORE_DROPS: return "Your drops ran out before you reached the target. That ends a real run. Here you get %d more." % Practice.DROPS
 		Practice.MORE_NUDGE: return "You reached the target. There is one more thing to try, so here are more drops."
 		Practice.MISSED_PEG: return "The orb missed your new peg. Point the dots at it and try again."

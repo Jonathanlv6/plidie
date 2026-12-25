@@ -138,6 +138,12 @@ func orb_by_id(orb_id: String) -> OwnedOrb:
 
 
 ## How many of these are the player's, not free ones.
+## Whether a free orb takes this one's place when it is banked or lost now.
+func is_replaced(orb_id: String) -> bool:
+	var rest: int = usable_orbs().filter(func(o: OwnedOrb) -> bool: return o.id != orb_id).size()
+	return terms["refill"] and drops_left > 0 and rest < int(terms["top_up"])
+
+
 func own_orbs(orbs: Array[OwnedOrb]) -> int:
 	return orbs.filter(func(o: OwnedOrb) -> bool: return not o.loaner).size()
 
@@ -520,7 +526,8 @@ func _settle_pieces(o: OwnedOrb, y0: float, start: float, pieces: Array[DropResu
 
 func _after_drop() -> void:
 	if terms["refill"] and drops_left > 0:
-		_add_free_orbs(maxi(0, int(terms["top_up"]) - usable_orbs().size()))
+		last_drop["stepped_in"] = maxi(0, int(terms["top_up"]) - usable_orbs().size())
+		_add_free_orbs(last_drop["stepped_in"])
 	if drops_left <= 0:
 		_end_floor("drops used")
 	elif usable_orbs().is_empty():

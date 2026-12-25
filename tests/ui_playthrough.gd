@@ -45,6 +45,7 @@ func _play() -> void:
 	app.session.profile.credits = 60
 	for f: Dictionary in app.cfg.floors():
 		f["quota"] = 40
+		f["drops"] = 3
 	await _press("NewRun")
 	await _look("loadout")
 	await _press("Buy")
@@ -122,13 +123,13 @@ func _play() -> void:
 	app.quit_game()
 	await _wait(3)
 	_ok(app.has_overlay(), "closing the window mid-drop warns")
-	var held: int = app.run().hopper.size()
+	var gone: int = app.run().lost.size()
 	await _press("No")
 	await _press("Pause")
 	await _press("ToTitle")
 	await _press("Yes")
 	_at("title")
-	_ok(app.run().hopper.size() == held - 1, "leaving mid-drop lost the orb")
+	_ok(app.run().lost.size() == gone + 1, "leaving mid-drop lost the orb")
 	await _press("Continue")
 	await _drop(_result("chute", 9000.0))
 	await _press("Bank")
@@ -154,10 +155,27 @@ func _play() -> void:
 	# A lost run, reopened from disk while its last choice is blocked.
 	for f: Dictionary in app.cfg.floors():
 		f["quota"] = 250
+		f["drops"] = 3
 	await _press("NewRun")
 	await _press("Start")
 	await _press("Begin")
+	_ok(_top().find_child("SteppedIn", true, false) == null, "nobody has stepped in yet")
 	await _drop(_result("incinerated"))
+	_ok(_top().find_child("SteppedIn", true, false) != null, "the player is told that a free orb stepped in")
+	await _look("choose_orb_stepped_in")
+	# The fullest list: five orbs of your own resting beside three free ones.
+	var full: RunState = app.run()
+	for i: int in 5:
+		var o: OwnedOrb = OwnedOrb.mint(app.cfg, 4, 700 + i)
+		full.hopper.push_front(o)
+		full.locked.append(o.id)
+	full.carried[full.usable_orbs()[0].id] = 3.1
+	app.refresh()
+	await _look("choose_orb_full")
+	full.hopper = full.usable_orbs()
+	full.locked.clear()
+	full.carried.clear()
+	app.refresh()
 	await _drop(_result("incinerated"))
 	await _drop(_result("chute"))
 	await _look("decision_blocked")

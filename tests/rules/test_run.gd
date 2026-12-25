@@ -16,7 +16,7 @@ func test_hopper_limits() -> void:
 
 func test_floor_numbers() -> void:
 	var run: RunState = new_run()
-	var want: Array = [[15, 3, 16.0], [20, 3, 14.0], [35, 3, 12.5]]
+	var want: Array = [[70, 6, 16.0], [125, 6, 14.0], [260, 6, 12.5]]
 	for i: int in 3:
 		run.floor_index = i
 		eq([run.quota(), run.drops_on(i), float(run.floor_data()["fuse_s"])], want[i], "floor %d" % i)
@@ -31,6 +31,7 @@ func test_floor_count_is_configurable() -> void:
 
 
 func test_bank_pays_and_locks() -> void:
+	short_floors()
 	var run: RunState = new_run()
 	play(run, "o0", "chute", 4.0)
 	eq(run.decision["bank"], 200, "50 x 4")
@@ -62,6 +63,7 @@ func test_risk_carries() -> void:
 
 
 func test_carry_survives_to_next_floor() -> void:
+	short_floors()
 	var run: RunState = new_run()
 	play(run, "o0", "chute", 10.0)
 	run.bank()
@@ -78,6 +80,7 @@ func test_carry_survives_to_next_floor() -> void:
 
 
 func test_missed_quota_forfeits_carried_orb() -> void:
+	short_floors()
 	cfg.floors()[0]["quota"] = 250
 	var run: RunState = new_run()
 	play(run, "o0", "chute", 2.0)
@@ -109,15 +112,18 @@ func test_fine_only_touches_this_floor() -> void:
 
 
 func test_undropped_orbs_are_kept_on_failure() -> void:
+	short_floors()
 	var run: RunState = new_run(5)
 	for id: String in ["o0", "o1", "o2"]:
 		play(run, id, "shattered")
+	eq(run.state, RunState.FLOOR_RESULT, "over")
 	run.acknowledge_floor()
 	eq(run.summary["orbs_kept"], 2, "undropped kept")
 	eq(run.summary["shards"], 3 * Formulas.shards(cfg, orb("x"), "shatter"), "shards paid")
 
 
 func test_risk_is_blocked_when_pointless() -> void:
+	short_floors()
 	var run: RunState = new_run()
 	play(run, "o0", "incinerated")
 	play(run, "o1", "incinerated")
@@ -134,6 +140,7 @@ func test_risk_is_blocked_when_pointless() -> void:
 
 
 func test_running_out_of_orbs_ends_the_floor() -> void:
+	short_floors()
 	cfg.data["run"]["floors"][0]["drops"] = 9
 	var run: RunState = new_run()
 	play(run, "o0", "incinerated")
@@ -271,6 +278,7 @@ func test_split_limits() -> void:
 
 
 func test_interrupted_drop_is_a_loss() -> void:
+	short_floors()
 	var run: RunState = new_run()
 	play(run, "o0", "chute", 4.0)
 	run.risk()

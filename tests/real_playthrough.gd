@@ -136,6 +136,7 @@ func _workshop(floor_number: int) -> void:
 func _losing_run() -> void:
 	# One landing would do otherwise.
 	app.cfg.floors()[0]["quota"] = 5000
+	app.cfg.floors()[0]["drops"] = 3
 	await _start(3)
 	# The run's seed decides the risk pegs, so look for a drop that shatters.
 	var tries: int = 0
@@ -145,11 +146,12 @@ func _losing_run() -> void:
 		app.run().run_seed += 1
 		app.refresh()
 	await _drop_for("shattered", "shatter")
-	_ok(app.run().hopper.size() == 2, "a shattered orb is gone")
+	_ok(app.run().lost.size() == 1 and app.run().hopper.size() == 3, "a shattered orb is gone and a free one steps in")
+	await _look("choose_orb_stepped_in")
 	_at("choose_orb")
 	# Leaving during a drop, by the menu.
 	await _launch({"x": 9.0, "angle": 0.0, "speed": 8.0, "spin": 0.0})
-	await _seconds(1.5)
+	await _seconds(0.4)
 	await _press("Pause")
 	var tick: int = _stage().sim.tick
 	await _seconds(1.0)
@@ -159,9 +161,9 @@ func _losing_run() -> void:
 	await _look("quit_warning")
 	await _press("Yes")
 	_at("title")
-	_ok(app.run().hopper.size() == 1, "leaving lost the orb")
+	_ok(app.run().lost.size() == 2, "leaving lost the orb")
 	await _press("Continue")
-	_ok(app.run().hopper.size() == 1 and app.run().drops_left == 1, "and only that orb")
+	_ok(app.run().lost.size() == 2 and app.run().hopper.size() == 3 and app.run().drops_left == 1, "and only that orb")
 	# A closed window right after the orb landed keeps the result.
 	var saved: Dictionary = await _drop_for("chute", "", false)
 	app.queue_free()
@@ -188,7 +190,7 @@ func _losing_run() -> void:
 	await _wait(4)
 	await _open()
 	_ok(app.session.interrupted_drop, "the cut off drop is noticed")
-	_ok(app.run().hopper.size() == 2 and app.run().drops_left == 2, "a crash costs exactly the orb in the air")
+	_ok(app.run().lost.size() == 1 and app.run().hopper.size() == 3 and app.run().drops_left == app.run().drops_on(0) - 1, "a crash costs exactly the orb in the air")
 	await _look("title_after_crash")
 	await _press("Continue")
 	await _press("Pause")
