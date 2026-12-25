@@ -141,6 +141,7 @@ func _level_one() -> void:
 	await _stick(1.0, 0.1)
 	ok(_stage().sim.inputs.map(func(i: Dictionary) -> int: return i.dir) == [-1, 1], "a click on the left and the stick push: %s" % [_stage().sim.inputs])
 	await _finish()
+	_screen()._show_tip("") # It may be showing already, and the next drop would mark it as read.
 	app.session.seen.erase("fire")
 	GameData.levels()[0].goal -= 500.0
 	app.session.game.bar = 0
@@ -169,7 +170,7 @@ func _level_one() -> void:
 	await _press("Play")
 	ok(app.session.game.balls == 6, "Play goes on with the game")
 	await _wait(1.5)
-	await _drop("bucket", 1)
+	await _drop("bucket", 1, app.session.game.goal() - 1)
 	ok(app.session.game.bar > 0, "coins are kept")
 	await _fill()
 	await _look("level_done")
@@ -203,7 +204,7 @@ func _later_levels() -> void:
 	await _look("level_3")
 	ok(app.session.game.pegs.size() == 3, "the gold pegs came along")
 	# Level 3: keep or double.
-	await _drop("bucket", 1, 49)
+	await _drop("bucket", 1, app.session.game.goal() - 1)
 	ok(app.session.game.phase == GameState.CHOOSE, "level 3 asks to keep or double")
 	tip("Double it? The bucket gets smaller!")
 	await _look("keep_or_double")
@@ -218,7 +219,7 @@ func _later_levels() -> void:
 	await _look("doubled_drop")
 	await _drop("fire")
 	ok(app.session.game.bar == 0 and app.session.game.balls == balls, "missing costs those coins and no ball")
-	await _drop("bucket", 1, 49)
+	await _drop("bucket", 1, app.session.game.goal() - 1)
 	hand = app.session.game.hand
 	await _press("Keep")
 	await _wait(1.5)
@@ -266,7 +267,7 @@ func _endings() -> void:
 
 ## Closing the game in the middle of a drop costs nothing.
 func _reopen() -> void:
-	await _drop("bucket", 1)
+	await _drop("bucket", 1, app.session.game.goal() - 1)
 	var bar := app.session.game.bar
 	var balls := app.session.game.balls
 	await _wait(1.5)
@@ -427,6 +428,7 @@ func _finish() -> void:
 	await _wait(1.5)
 
 ## A real drop with a known end: tries places and moments on copies of the coming drop.
+## The seed of the game differs each time, so to keep the bar from filling up, limit the coins.
 func _drop(outcome: String, least := 0, most := 9999) -> void:
 	await _wait(0.3)
 	var game := app.session.game
