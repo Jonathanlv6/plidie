@@ -6,10 +6,10 @@ tools/nudge_lab.py DROPS "WAY" ["WAY" ...]     a way is options for tools/bots.g
 Half-worn brass, random aim. Results are kept in build/nudges, so a stopped
 measurement goes on where it was.
 """
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 import bots
 
-CHUNK, JOBS = 500, 8
+CHUNK, JOBS = 500, 5
 
 
 def main():
@@ -41,6 +41,16 @@ def main():
     def read(way, floor):
         return "".join(open(path(way, floor, n)).read() for n in range(0, drops, CHUNK))[:drops]
 
+    def info(way, floor):
+        rows = [json.load(open(path(way, floor, n) + ".info")) for n in range(0, drops, CHUNK)]
+        return {k: (max if k in ("deepest", "outside") else sum)(r[k] for r in rows) for k in rows[0]}
+
+    for w in dict.fromkeys([base(w) for w in ways] + ways):
+        i = [info(w, f) for f in range(3)]
+        print("%-70s shattered %s  time-limit %d  nudges a drop %s  seconds a drop %s  deepest in a peg %.5f  past a wall %.5f" % (
+            w, " / ".join("%.1f%%" % (100 * r["shattered"] / drops) for r in i), sum(r["aborted"] for r in i),
+            " / ".join("%.2f" % (r["nudges"] / drops) for r in i), " / ".join("%.1f" % (r["shown_s"] / drops) for r in i),
+            max(r["deepest"] for r in i), max(r["outside"] for r in i)))
     for w in ways:
         cells = []
         for f in range(3):

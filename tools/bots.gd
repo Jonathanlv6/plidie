@@ -43,6 +43,8 @@ var react: float = 0.3
 var off_by: float = 1.0
 var wrong: float = 0.15
 var early: bool = false
+## Uses both nudges as soon as they are ready, from the launch on, toward the chute.
+var at_once: bool = false
 const LOOK_Y: float = 18.5
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var aim: Dictionary = {}
@@ -59,7 +61,7 @@ func _init() -> void:
 		a[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	for key: String in a:
 		if not key in ["out", "bot", "runs", "first", "seed", "lab", "floor", "targets", "give", "orb", "never_risk", "no_nudge", "react", "off_by",
-				"wrong", "early", "loaners", "top_up", "refill", "drops", "wider", "risk_pegs", "finish_scale", "finish_window_s", "finish_max_s", "nudge_side"]:
+				"wrong", "early", "at_once", "loaners", "top_up", "refill", "drops", "wider", "risk_pegs", "finish_scale", "finish_window_s", "finish_max_s", "nudge_side"]:
 			push_error("unknown option " + key)
 	cfg = RulesConfig.load_default()
 	board = StageBoard.new(cfg)
@@ -76,6 +78,7 @@ func _init() -> void:
 	off_by = float(a.get("off_by", str(off_by)))
 	wrong = float(a.get("wrong", str(wrong)))
 	early = a.has("early")
+	at_once = a.has("at_once")
 	if a.has("targets"):
 		var t: PackedStringArray = str(a["targets"]).split(",")
 		for i: int in t.size():
@@ -143,6 +146,8 @@ func _lab(drops: int, first: int, floor_index: int, path: String) -> void:
 	run.begin_floor()
 	var config: Dictionary = board.config_for(run.spec_for(run.hopper[0].id))
 	var out: String = ""
+	var info: Dictionary = {"shattered": 0, "aborted": 0, "nudges": 0, "shown_s": 0.0}
+	checking = true
 	for i: int in drops:
 		rng.seed = SeedStream.derive(first + i, "lab")
 		config["seed"] = rng.randi()
@@ -150,10 +155,18 @@ func _lab(drops: int, first: int, floor_index: int, path: String) -> void:
 		var s: BoardSim = BoardSim.new(config)
 		s.quiet = true
 		s.launch(rng.randf_range(2.0, 18.0), rng.randf_range(-70.0, 70.0), rng.randf_range(5.0, 36.0), rng.randf_range(-36.0, 36.0))
-		_fall(s, run, false)
+		info["nudges"] += _fall(s, run, false)
+		info["shown_s"] += shown_s
+		if info.has(s.result()["outcome"]):
+			info[s.result()["outcome"]] += 1
 		out += "1" if s.result()["outcome"] in ["chute", "bypass"] else "0"
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(out)
+	f.close()
+	info["deepest"] = deepest
+	info["outside"] = outside
+	f = FileAccess.open(path + ".info", FileAccess.WRITE)
+	f.store_string(JSON.stringify(info))
 	f.close()
 	board.free()
 	quit()
@@ -297,6 +310,21 @@ func _imagine(config: Dictionary, run: RunState, o: OwnedOrb, a: Dictionary, sta
 
 # --- The fall ----------------------------------------------------------------
 
+## For the lab: how deep an orb ever got inside a peg or rail, and how far past a side wall (D).
+var checking: bool = false
+var deepest: float = 0.0
+var outside: float = 0.0
+
+
+func _check(s: BoardSim) -> void:
+	for o: Orb in s.orbs:
+		if o.outcome != "" or o.held_until >= 0:
+			continue
+		outside = maxf(outside, maxf(o.r - o.x, o.x + o.r - float(s.def.width)))
+		for c: int in s.def.near(o.x, o.y):
+			deepest = maxf(deepest, o.r + s.def.cr[c] - Det.seg_dist(o.x, o.y, s.def.ax[c], s.def.ay[c], s.def.bx[c], s.def.by[c]))
+
+
 ## Real seconds the last drop took on screen, with its slow time.
 var shown_s: float = 0.0
 
@@ -322,7 +350,9 @@ func _fall(s: BoardSim, run: RunState, real: bool, seen: Dictionary = {}) -> int
 		shown_s += passed
 		slow_left -= passed if slow else 0.0
 		if o.outcome == "" and o.held_until < 0:
-			if nudges and press >= 0:
+			if nudges and at_once:
+				s.nudge(BoardSim.Nudge.RIGHT if s.chute_x > o.x else BoardSim.Nudge.LEFT)
+			elif nudges and press >= 0:
 				wait -= passed
 				if wait <= 0.0:
 					s.nudge(press)
@@ -339,6 +369,8 @@ func _fall(s: BoardSim, run: RunState, real: bool, seen: Dictionary = {}) -> int
 			if real and bot != "careless":
 				_use_items(s, o, run)
 		s.step()
+		if checking:
+			_check(s)
 		if not real:
 			for e: Dictionary in s.events:
 				if e["type"] == "impact":

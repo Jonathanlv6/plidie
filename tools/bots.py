@@ -11,7 +11,7 @@ import glob, hashlib, json, os, statistics as st, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHUNK = 10  # fixed, so the skilled bot's memory does not depend on the machine
-JOBS = 8
+JOBS = 5
 
 
 def fingerprint():
