@@ -86,7 +86,7 @@ def main():
     paint(im, mask(2.6, poly(star(5, 0.44, 0.2), 0.05)), (255, 255, 255), (232, 222, 255)); finish(im, m, "bumper")
     # A loose coin, for the ones that fly into the bar.
     coin("coin", 1.2, circle(0.5), (150, 88, 0), (255, 206, 40), (255, 232, 110), (255, 184, 20), 0.5)
-    im = canvas(1.0); m = mask(1.0, poly(star(5, 0.4, 0.18), 0.04)); paint(im, m, (255, 226, 90), (255, 186, 20)); finish(im, m, "star")
+    
     # A lock for balls that are not unlocked yet.
     im = canvas(1.0); im2 = Image.new("L", im.size, 0); d = ImageDraw.Draw(im2); c = S / 2
     d.arc([c - .2 * S, c - .42 * S, c + .2 * S, c + 0.02 * S], 180, 360, fill=255, width=round(.09 * S))

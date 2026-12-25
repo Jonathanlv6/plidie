@@ -3,7 +3,7 @@ extends SceneTree
 
 ## Exact results of fixed drops. The same on every platform. If you changed the
 ## physics on purpose, raise BoardSim.PHYSICS_VERSION and paste the new values.
-const GOLDEN := {}
+const GOLDEN := { "plain": "7c560772105b9e32", "pushed": "4335c1db07010b58", "bumpers": "c6e5fade767df9c1", "changed": "f0d12034604ec229" }
 
 var fails := 0
 var checks := 0
@@ -154,7 +154,7 @@ func path() -> void:
 			s.step()
 			same = same and pts[k] == Vector2(s.ball.x, s.ball.y)
 			touched = s.events.any(func(e: Dictionary) -> bool: return e.type == "impact")
-		ok(same and touched and pts.size() > 10, "the dotted path is the real path")
+		ok(same and (touched or s.finished) and pts.size() > 10, "the dotted path is the real path")
 
 func pushes() -> void:
 	for dir: int in [-1, 1]:

@@ -42,10 +42,17 @@ static func cells(level: int) -> Array[Dictionary]:
 	return out
 
 ## changes maps a peg's id to its new type, such as {"r2c5": "big_gold"}.
+## The last one is kept, because most drops use the same board as the one before.
 static func build(level: int, changes := {}) -> BoardDef:
-	var d := BoardDef.new()
-	d._build(level, changes)
-	return d
+	var key := [level, changes, GameData.levels()[level].rows].hash()
+	if _last == null or key != _last_key:
+		_last = BoardDef.new()
+		_last._build(level, changes)
+		_last_key = key
+	return _last
+
+static var _last: BoardDef
+static var _last_key := 0
 
 func _build(level: int, changes: Dictionary) -> void:
 	raw = GameData.board()

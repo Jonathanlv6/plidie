@@ -111,6 +111,8 @@ func _level_one() -> void:
 	ok(_stage().sim.pushes_left == 1 and _screen().tip == "", "one push used, and the tip is gone")
 	await _wait(0.1)
 	await _look("falling")
+	# These first drops go where they like. They must not fill the bar yet.
+	GameData.levels()[0].goal += 500.0
 	await _finish()
 	ok(app.session.game.balls == 5, "one ball used")
 	# Pushes with the mouse and the pad.
@@ -129,6 +131,7 @@ func _level_one() -> void:
 	tip("Fire! This ball's coins are gone.")
 	await _look("after_fire")
 	# Run out of balls.
+	GameData.levels()[0].goal -= 500.0
 	app.session.game.bar = 0
 	while app.session.game.phase == GameState.AIM:
 		await _drop("fire")
@@ -426,7 +429,7 @@ func _drop(outcome: String, least := 0, most := 9999) -> void:
 			var ended := [""]
 			_stage().drop_finished.connect(func(r: Dictionary) -> void: ended[0] = r.outcome, CONNECT_ONE_SHOT)
 			_screen().board.dropped.emit()
-			ok(_stage().mode == BoardStage.Mode.RUNNING, "the ball drops")
+			ok(_stage().mode == BoardStage.Mode.RUNNING, "the ball drops (%s, stage %d)" % [game.phase, _stage().mode])
 			app.session.mark_seen("push")
 			await _finish()
 			ok(ended[0] == outcome, "ended as planned")

@@ -160,7 +160,7 @@ func _after(seconds: float, action: Callable) -> void:
 # --- Playing -------------------------------------------------------------------
 
 func _drop() -> void:
-	if not game.launch():
+	if board.stage.mode != BoardStage.Mode.AIMING or not game.launch():
 		return
 	_done_with_tip()
 	hud.show_game(game)
