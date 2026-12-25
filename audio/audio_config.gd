@@ -52,5 +52,5 @@ extends Resource
 @export var slowmo_lowpass_hz := 650.0
 @export var slowmo_duck_db := {}       ## Bus -> dB while slow motion is on.
 @export var slowmo_fade := 0.06
-@export var slowmo_max_s := 1.8        ## Real seconds.
+@export var slowmo_max_s := 3.2        ## Real seconds.
 @export var slowmo_sounds := PackedStringArray()

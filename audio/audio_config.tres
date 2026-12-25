@@ -168,5 +168,5 @@ slowmo_duck_db = {
 "Chimes": -18.0
 }
 slowmo_fade = 0.06
-slowmo_max_s = 1.8
+slowmo_max_s = 3.2
 slowmo_sounds = PackedStringArray("heartbeat", "scrape", "inhale")
