@@ -1,0 +1,16 @@
+{
+  "_rows": "Each level has five rows of pegs. Ten marks fill a wide row and nine a narrow one: o peg, G gold, P pink, X bumper, . nothing.",
+  "board": {
+    "width": 28.5, "height": 19.3, "first_x": 0.75, "half_step": 1.35, "first_y": 4.1, "row_step": 2.15,
+    "ramps": [[[0.0, 14.4], [5.5, 16.1]], [[28.5, 14.4], [23.0, 16.1]]],
+    "bucket_y": 16.9, "bucket_depth": 1.3, "rim_r": 0.2, "bucket_room": 7.1, "fire_y": 18.5
+  },
+  "levels": [
+    {"goal": 25, "bucket": 7.0, "travel": 3.0, "speed": 2.0, "rows": ["oGooooooGo", "ooooGoooo", "oooGooGooo", "oGoooooGo", "ooooGGoooo"]},
+    {"goal": 40, "bucket": 6.5, "travel": 3.5, "speed": 2.2, "rows": ["oooGooGooo", "oGoooooGo", "ooPooooPoo", "oooGoGooo", "oGooPPooGo"]},
+    {"goal": 50, "bucket": 6.2, "travel": 4.0, "speed": 2.4, "rows": ["oGooooooGo", "ooooPoooo", "ooGooooGoo", "oPooGooPo", "oooGooGooo"]},
+    {"goal": 60, "bucket": 6.0, "travel": 4.0, "speed": 2.6, "rows": ["Go..oo..oG", "o.X.G.X.o", "oG..PP..Go", "ooGoooGoo", "oPooGGooPo"]},
+    {"goal": 75, "bucket": 5.6, "travel": 4.5, "speed": 2.8, "rows": ["oGoo..ooGo", "ooP.X.Poo", "oooG..Gooo", "oGoooooGo", "ooPooooPoo"]},
+    {"goal": 90, "bucket": 5.2, "travel": 5.0, "speed": 3.0, "rows": ["ooGo..oGoo", "oPo.X.oPo", "oG......Go", "o.X.G.X.o", "Go..PP..oG"]}
+  ]
+}

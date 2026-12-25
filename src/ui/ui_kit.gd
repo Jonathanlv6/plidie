@@ -1,195 +1,142 @@
 class_name UiKit
 extends RefCounted
 ## Colours, the shared theme, and small builders used by every screen.
+## No text is smaller than SMALL.
 
-const VAULT: Color = Color("0b0d10")
-const SLATE: Color = Color("14181d")
-const FELT: Color = Color("1e242b")
-const FELT_LIGHT: Color = Color("2a323b")
-const BRASS_DIM: Color = Color("8c7a5b")
-const BRASS: Color = Color("c89b3c")
-const AMBER: Color = Color("f2a93b")
-const NIXIE: Color = Color("ff8c24")
-const GOLD: Color = Color("ffd166")
-const IVORY: Color = Color("ede6d3")
-const MUTED: Color = Color("b3ab99")
-const GREEN: Color = Color("6cc79a")
-const RED: Color = Color("ff7a70")
-
-const MATERIAL_COLORS: Dictionary = {"brass": Color("d8a441"), "steel": Color("b9c4cf"), "glass": Color("9fe3e0")}
-const FINISH_COLORS: Dictionary = {
-	"mill_scale": Color("6d675c"), "case_hardened": Color("2e86ab"), "anodized_fade": Color("e84a9e"), "marble_swirl": Color("efe8d8"),
-	"thermal_burn": Color("7b5ea7"), "damascus": Color("8a8f98"),
-}
+const SMALL := 30
+const NIGHT := Color("1d3a75")
+const NIGHT_LOW := Color("12275a")
+const PAPER := Color("ffffff")
+const INK := Color("1b2b4d")
+const SOFT := Color("4a5f8c")
+const YELLOW := Color("ffd21f")
+const YELLOW_DARK := Color("b56a00")
+const GREEN := Color("35c463")
+const GREEN_DARK := Color("137a37")
+const PINK := Color("ff5cac")
+const ORANGE := Color("ff8a3c")
+const BLUE := Color("3f8cff")
 
 static var _theme: Theme
-static var _title: FontVariation
-static var _mono: Font
+static var _bold: FontVariation
 
+static func font() -> Font:
+	if _bold == null:
+		_bold = FontVariation.new()
+		_bold.base_font = load("res://art/fonts/ibm_plex_sans/IBMPlexSans-Variable.ttf")
+		_bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
+	return _bold
 
-static func title_font() -> Font:
-	if _title == null:
-		_title = FontVariation.new()
-		_title.base_font = load("res://art/fonts/oswald/Oswald-Variable.ttf")
-		_title.variation_opentype = {"wght": 600}
-		_title.spacing_glyph = 2
-	return _title
+## Text with its middle at `at`, and an edge around it so it reads on any colour.
+static func draw_centred(on: CanvasItem, text: String, at: Vector2, size: int, color: Color, edge: Color, edge_width: int) -> void:
+	var f := font()
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var from := at + Vector2(-w / 2.0, size * 0.36) # Digits are 0.7 of the size high.
+	on.draw_string_outline(f, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge_width, edge)
+	on.draw_string(f, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
-
-static func mono_font() -> Font:
-	if _mono == null:
-		_mono = load("res://art/fonts/ibm_plex_mono/IBMPlexMono-SemiBold.ttf")
-	return _mono
-
-
-static func box(fill: Color, border: Color, width: int = 2, pad: int = 20, radius: int = 6) -> StyleBoxFlat:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
+static func box(fill: Color, border: Color, width: int = 0, pad: int = 20, radius: int = 22) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
 	s.bg_color = fill
 	s.border_color = border
 	s.set_border_width_all(width)
 	s.set_corner_radius_all(radius)
+	s.corner_detail = 10
 	s.set_content_margin_all(pad)
 	return s
 
+## A button face with a thick lower edge, like a real key.
+static func key(fill: Color, edge: Color, pressed := false) -> StyleBoxFlat:
+	var s := box(fill, edge, 4, 16, 22)
+	s.border_width_bottom = 5 if pressed else 12
+	s.content_margin_bottom = 16 if pressed else 24
+	s.content_margin_top = 24 if pressed else 16
+	s.content_margin_left = 34
+	s.content_margin_right = 34
+	return s
 
 static func theme() -> Theme:
 	if _theme != null:
 		return _theme
-	var t: Theme = Theme.new()
-	t.default_font = load("res://art/fonts/ibm_plex_sans/IBMPlexSans-Variable.ttf")
-	t.default_font_size = 26
-	t.set_color("font_color", "Label", IVORY)
-	for kind: String in ["Button", "CheckButton"]:
-		t.set_stylebox("normal", kind, box(FELT, BRASS_DIM, 2, 14))
-		t.set_stylebox("hover", kind, box(FELT_LIGHT, BRASS, 2, 14))
-		t.set_stylebox("pressed", kind, box(Color("3a2f1a"), AMBER, 2, 14))
-		t.set_stylebox("hover_pressed", kind, box(Color("46391f"), AMBER, 2, 14))
-		t.set_stylebox("disabled", kind, box(SLATE, Color("3a3f45"), 2, 14))
-		var ring: StyleBoxFlat = box(Color.TRANSPARENT, GOLD, 4, 14, 9)
-		ring.draw_center = false
-		ring.set_expand_margin_all(5)
-		t.set_stylebox("focus", kind, ring)
-		t.set_color("font_color", kind, IVORY)
-		t.set_color("font_hover_color", kind, GOLD)
-		t.set_color("font_focus_color", kind, GOLD)
-		t.set_color("font_pressed_color", kind, GOLD)
-		t.set_color("font_hover_pressed_color", kind, GOLD)
-		t.set_color("font_disabled_color", kind, Color("8d8778"))
-	t.set_stylebox("panel", "PanelContainer", box(FELT, BRASS_DIM))
-	t.set_stylebox("background", "ProgressBar", box(VAULT, BRASS_DIM, 2, 0))
-	t.set_stylebox("fill", "ProgressBar", box(BRASS, BRASS, 0, 0))
-	t.set_constant("separation", "VBoxContainer", 14)
-	t.set_constant("separation", "HBoxContainer", 20)
-	t.set_constant("h_separation", "GridContainer", 18)
-	t.set_constant("v_separation", "GridContainer", 18)
+	var t := Theme.new()
+	t.default_font = font()
+	t.default_font_size = 34
+	t.set_color("font_color", "Label", INK)
+	paint(t, "Button", BLUE, Color("1b4fae"))
+	t.set_constant("separation", "VBoxContainer", 20)
+	t.set_constant("separation", "HBoxContainer", 24)
 	_theme = t
 	return t
 
+## Sets every state of a button type, on a theme or on one button.
+static func paint(on: Object, type: String, fill: Color, edge: Color, text: Color = Color.WHITE) -> void:
+	var ring := box(Color.TRANSPARENT, YELLOW, 7, 0, 30)
+	ring.draw_center = false
+	ring.set_expand_margin_all(9)
+	var boxes := {"normal": key(fill, edge), "hover": key(fill.lightened(0.18), edge), "pressed": key(fill.darkened(0.1), edge, true),
+		"hover_pressed": key(fill.darkened(0.1), edge, true), "disabled": key(Color("a9b7d0"), Color("7f8fae")), "focus": ring}
+	for k: String in boxes:
+		if on is Theme: on.set_stylebox(k, type, boxes[k])
+		else: on.add_theme_stylebox_override(k, boxes[k])
+	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+		if on is Theme: on.set_color(k, type, text)
+		else: on.add_theme_color_override(k, text)
 
-static func label(text: String, size: int = 26, color: Color = IVORY, wrap: bool = false) -> Label:
-	var l: Label = Label.new()
+static func label(text: String, size: int = 34, color: Color = INK) -> Label:
+	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", maxi(size, SMALL))
 	l.add_theme_color_override("font_color", color)
-	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return l
 
-
-static func heading(text: String, size: int = 56, color: Color = BRASS) -> Label:
-	var l: Label = label(text, size, color)
-	l.add_theme_font_override("font", title_font())
+## Big white words with a dark edge, for on top of the board or the background.
+static func title(text: String, size: int = 84, color: Color = Color.WHITE) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_constant_override("outline_size", roundi(size * 0.28))
+	l.add_theme_color_override("font_outline_color", INK)
 	return l
 
-
-static func number(text: String, size: int = 34, color: Color = NIXIE) -> Label:
-	var l: Label = label(text, size, color)
-	l.add_theme_font_override("font", mono_font())
-	return l
-
-
-static func button(text: String, action: Callable, id: String = "", block: String = "") -> Button:
-	var b: Button = Button.new()
+static func button(text: String, action: Callable, id: String, sound: String = "ui_confirm") -> Button:
+	var b := Button.new()
 	b.text = text
-	b.name = id if id != "" else text.validate_node_name()
-	b.custom_minimum_size = Vector2(0, 64)
-	b.disabled = block != ""
-	b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
+	b.name = id
+	b.custom_minimum_size = Vector2(0, 92)
 	# Before the action, which may free this button.
-	b.pressed.connect(func() -> void: Sfx.play(b.get_meta("sound", "ui_confirm")))
+	b.pressed.connect(func() -> void: Sfx.play(sound))
 	b.pressed.connect(action)
 	return b
 
-
 ## The one button a screen is waiting for.
-static func primary(b: Button) -> Button:
-	b.add_theme_stylebox_override("normal", box(AMBER, GOLD, 2, 14))
-	b.add_theme_stylebox_override("hover", box(GOLD, IVORY, 3, 14))
-	b.add_theme_stylebox_override("pressed", box(BRASS, IVORY, 3, 14))
-	for state: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(state, VAULT)
+static func big(b: Button, fill: Color = GREEN, edge: Color = GREEN_DARK) -> Button:
+	paint(b, "Button", fill, edge)
+	b.add_theme_font_size_override("font_size", 46)
+	b.custom_minimum_size = Vector2(380, 112)
 	return b
 
-
-static func with_sound(b: Button, sound: String) -> Button:
-	b.set_meta("sound", sound)
-	return b
-
-
-## Puts `content` in a button and keeps the button tall enough for it.
-static func fill_button(b: Button, content: Control) -> void:
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
-	var least: float = b.custom_minimum_size.y
-	content.minimum_size_changed.connect(func() -> void:
-		b.custom_minimum_size.y = maxf(least, content.get_combined_minimum_size().y + 28.0))
-	b.add_child(content)
-
-
-static func column(sep: int = 14) -> VBoxContainer:
-	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", sep)
+static func column(gap: int = 20) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", gap)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	return v
 
-
-static func row(sep: int = 20) -> HBoxContainer:
-	var h: HBoxContainer = HBoxContainer.new()
-	h.add_theme_constant_override("separation", sep)
+static func row(gap: int = 24) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", gap)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	return h
 
-
-## A panel holding a column. Add children to the returned column.
-static func card(parent: Node, width: int = 0, border: Color = BRASS_DIM) -> VBoxContainer:
-	var p: PanelContainer = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(FELT, border, 2, 24))
-	p.custom_minimum_size.x = width
-	parent.add_child(p)
-	var v: VBoxContainer = column()
-	p.add_child(v)
-	return v
-
-
-## "Name ........ value" on one line.
-static func fact(name: String, value: String, color: Color = IVORY) -> HBoxContainer:
-	var h: HBoxContainer = row()
-	var l: Label = label(name, 24, MUTED)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
-	h.add_child(number(value, 26, color))
-	return h
-
-
-static func spacer() -> Control:
-	var c: Control = Control.new()
-	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+static func full(c: Control) -> Control:
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return c
 
-
-static func ac(amount: int) -> String:
-	var digits: String = str(absi(amount))
-	var out: String = ""
-	while digits.length() > 3:
-		out = "," + digits.right(3) + out
-		digits = digits.left(-3)
-	return ("-" if amount < 0 else "") + digits + out + " AC"
+## A picture drawn by a node, such as a peg or a ball, with a size a container understands.
+static func picture(node: Node2D, size: Vector2) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(node)
+	node.position = size / 2.0
+	c.resized.connect(func() -> void: node.position = c.size / 2.0)
+	return c

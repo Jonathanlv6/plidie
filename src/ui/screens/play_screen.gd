@@ -1,367 +1,387 @@
 class_name PlayScreen
 extends Screen
-## The board with its gauges, and the bank or risk choice on top of it.
+## The board and the strip above it. Shows what the game's phase asks for.
 
-static var _last_pick: String = ""
+const PRIZE_COLORS := {"gold": Color("ffb300"), "pink": Color("ff5cac"), "bucket": Color("35c463"), "push": Color("ff8a3c")}
 
-var selected: String = ""
+var game: GameState
+var board := BoardView.new()
+var hud := Hud.new()
+var tip := ""
 
-## Belt items usable in this drop, in button order.
-var _usable: Array[String] = []
-var _live: Label
-var _fuse: Label
-var _nudges: Label
-var _live_title: Label
-var _sliders: Dictionary = {}
-var _launcher: LauncherControls
-var _aim_start: Dictionary = {}
-var _hint: Label
-var _go: Button
-
+var _panel := Control.new()    ## Buttons and big words over the board.
+var _party := Party.new()
+var _bubble := PanelContainer.new()
+var _bubble_text: Label
+var _arrows: Array[Button] = []
+var _burned := false           ## The last ball fell into the fire.
+var _new_skins: Array[String] = []
 
 func build() -> void:
-	var r: RunState = app.run()
-	var h: HBoxContainer = UiKit.row(36)
-	add_child(h)
-	if r.state == RunState.CHOOSE_ORB:
-		var usable: Array[String] = []
-		for o: OwnedOrb in r.usable_orbs():
-			usable.append(o.id)
-		selected = _last_pick if usable.has(_last_pick) else usable[0]
-	elif r.state == RunState.DROPPING:
-		selected = r.drop["orb_id"]
-	else:
-		selected = r.decision["orb_id"]
-	_build_left(h, r)
-	if r.state == RunState.DECISION:
-		_build_decision(h, r)
+	name = "play"
+	game = app.session.game
+	var high := Hud.HIGH
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	board.offset_top = high
+	add_child(board)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hud.offset_bottom = high
+	add_child(hud)
+	hud.setup(Skins.by_id(app.session.skin), int(GameData.rules().balls))
+	var stop := UiKit.button("II", app.open_pause, "Pause", "ui_confirm")
+	stop.focus_mode = Control.FOCUS_NONE
+	stop.add_theme_font_size_override("font_size", 34)
+	stop.custom_minimum_size = Vector2.ZERO
+	stop.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	stop.offset_left = -112
+	stop.offset_right = -28
+	stop.offset_top = 14
+	stop.offset_bottom = 98
+	for state in ["normal", "hover", "pressed"]:
+		var face: StyleBoxFlat = stop.get_theme_stylebox(state)
+		face.content_margin_left = 8
+		face.content_margin_right = 8
+		face.content_margin_top = 4
+		face.content_margin_bottom = 10
+	add_child(stop)
+	for dir: int in [-1, 1]:
+		_add_arrow(dir)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.offset_top = high
+	add_child(_panel)
+	var bubble := UiKit.box(UiKit.YELLOW, UiKit.INK, 5, 14, 24)
+	bubble.content_margin_left = 26
+	bubble.content_margin_right = 26
+	_bubble.add_theme_stylebox_override("panel", bubble)
+	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble_text = UiKit.label("", 36)
+	_bubble.add_child(_bubble_text)
+	_bubble.hide()
+	add_child(_bubble)
+	add_child(_party)
+	_party.arrived.connect(func() -> void: hud.show_game(game))
+	board.dropped.connect(_drop)
+	board.pushed.connect(_push)
+	board.placed.connect(_place)
+	board.stage.drop_finished.connect(_landed)
+	board.stage.shake_scale = 1.0 if app.settings.screen_shake else 0.0
+	hud.show_game(game, true)
+	_show_phase()
+
+## The two arrows beside the board: they show that pushes are left, and can be clicked.
+func _add_arrow(dir: int) -> void:
+	var b := UiKit.button("", func() -> void: _push(dir), "PushLeft" if dir < 0 else "PushRight", "ui_move")
+	UiKit.paint(b, "Button", UiKit.ORANGE, Color("a8480a"))
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_anchors_preset(Control.PRESET_CENTER_LEFT if dir < 0 else Control.PRESET_CENTER_RIGHT)
+	b.offset_left = 14 if dir < 0 else -128
+	b.offset_right = 128 if dir < 0 else -14
+	b.offset_top = -40
+	b.offset_bottom = 170
+	b.draw.connect(func() -> void:
+		var c := b.size / 2.0 - Vector2(0, 26)
+		b.draw_colored_polygon(PackedVector2Array([c + Vector2(dir * 32, 0), c + Vector2(-dir * 22, -38), c + Vector2(-dir * 22, 38)]), Color.WHITE)
+		var left := board.stage.sim.pushes_left
+		for i in left:
+			b.draw_circle(c + Vector2((i - (left - 1) / 2.0) * minf(26.0, 100.0 / left), 66), 9, Color.WHITE, true, -1.0, true))
+	_arrows.append(b)
+	add_child(b)
+
+func _process(_dt: float) -> void:
+	var stage := board.stage
+	var falling := stage.mode == BoardStage.Mode.RUNNING
+	for b in _arrows:
+		b.visible = falling and stage.sim.pushes_left > 0
+		b.queue_redraw()
+	# Halfway through the first fall, time nearly stops until the player has pushed once.
+	if falling and tip == "" and "push" not in app.session.seen and stage.sim.tick > 75 and stage.sim.ball.y < 13.0:
+		_show_tip("push")
+	stage.teach_slow = falling and tip == "push"
+	if _bubble.visible:
+		_seat_bubble()
+
+# --- Phases ------------------------------------------------------------------
+
+func _show_phase() -> void:
+	for c in _panel.get_children():
+		_panel.remove_child(c)
+		c.queue_free()
+	hud.show_game(game)
+	board.placing = false
+	_show_tip("")
+	Sfx.tense(game.doubling)
+	match game.phase:
+		GameState.AIM:
+			var cfg := game.drop_config()
+			cfg.skin = app.session.skin
+			board.stage.prepare(cfg)
+			if game.balls == int(GameData.rules().balls) and not game.doubling:
+				_banner("Level %d" % (game.level + 1))
+			_show_tip(Tips.for_aim(game, app.session.seen, _burned))
+		GameState.CHOOSE:
+			_still_board()
+			_show_choice()
+		GameState.CLEARED:
+			_still_board()
+			_show_cleared()
+		GameState.PRIZE:
+			_still_board()
+			_show_prizes()
+		GameState.PLACE:
+			board.stage.show_board(game.drop_config())
+			board.start_placing(game.free_pegs())
+			_show_placing()
+		GameState.OUT:
+			_still_board()
+			_message("Out of balls!", "You got %d of %d coins." % [game.bar, game.goal()], "Try again", func() -> void:
+				if game.retry():
+					_burned = false
+					_next())
+		GameState.WON:
+			_still_board()
+			_party.confetti()
+			var card := _message("You won!", "You finished all %d levels!" % GameData.levels().size(), "Play again", app.new_game)
+			card.add_child(UiKit.button("Title screen", app.go.bind("title"), "Title", "ui_back"))
+	app.focus_in(_panel)
+
+## After opening a saved game there may be no board yet.
+func _still_board() -> void:
+	if board.stage.mode == BoardStage.Mode.EMPTY:
+		board.stage.show_board(game.drop_config())
+
+func _next() -> void:
+	app.session.save()
+	_show_phase()
+
+func _after(seconds: float, action: Callable) -> void:
+	create_tween().tween_callback(action).set_delay(seconds)
+
+# --- Playing -------------------------------------------------------------------
+
+func _drop() -> void:
+	if not game.launch():
 		return
-	app.board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	app.board.clip_contents = true
-	h.add_child(app.board)
-	if r.state == RunState.CHOOSE_ORB:
-		app.board.prepare(r.spec_for(selected))
-		_aim_start = app.board.aim()
-		_show_aim()
-		if app.board is StageBoard:
-			_launcher = LauncherControls.make(app)
-			app.board.add_child(_launcher)
-		_build_picker(h, r)
+	_done_with_tip()
+	hud.show_game(game)
+	board.stage.launch()
+
+func _push(dir: int) -> void:
+	if board.stage.push(dir):
+		if "push" not in app.session.seen:
+			app.session.mark_seen("push")
+		_show_tip("")
+
+func _landed(result: Dictionary) -> void:
+	var kept_before := game.bar
+	var ball := Vector2(board.stage.sim.ball.x, board.stage.sim.ball.y)
+	game.land(result.outcome, result.coins)
+	_burned = result.outcome == "fire"
+	_show_tip("")
+	if game.phase == GameState.CLEARED:
+		_new_skins = app.session.level_done()
+	app.session.save()
+	if _burned and result.coins > 0:
+		board.stage.fx.pop(ball.x, ball.y - 1.0, "-%d" % result.coins, Color("ff6a3c"), Color("5a0f00"), 72)
+	if game.bar > kept_before:
+		_bank(game.bar - kept_before, ball)
+		_after(1.3 if game.phase != GameState.CLEARED else 1.0, _show_phase)
 	else:
-		app.board.live_changed.connect(_on_live)
-		_build_dropping(h, r)
+		_after(0.9, _show_phase)
 
+func _bank(coins: int, from: Vector2) -> void:
+	Sfx.bank(coins)
+	var bar := hud.bar_rect()
+	_party.fly(board.position + board.point(from), hud.position + Vector2(bar.position.x + bar.size.x * 0.5, bar.get_center().y), coins)
 
-func _exit_tree() -> void:
-	if _launcher != null:
-		_launcher.queue_free()
-
-
-func _build_left(parent: Node, r: RunState) -> void:
-	var v: VBoxContainer = UiKit.column(18)
-	v.custom_minimum_size.x = 430
-	parent.add_child(v)
-	if app.tutorial != null:
-		v.add_child(UiKit.label("Tutorial", 24, UiKit.MUTED))
-	else:
-		v.add_child(UiKit.label("Floor %d of %d" % [r.floor_index + 1, r.cfg.floor_count()], 24, UiKit.MUTED))
-	v.add_child(UiKit.heading(r.floor_data()["name"], 48))
-	var q: VBoxContainer = UiKit.card(v)
-	q.get_parent().name = "TargetCard"
-	q.add_child(UiKit.fact("Target", UiKit.ac(r.quota())))
-	var bar: ProgressBar = ProgressBar.new()
-	bar.custom_minimum_size.y = 26
-	bar.show_percentage = false
-	bar.max_value = r.quota()
-	bar.value = r.floor_banked
-	q.add_child(bar)
-	q.add_child(UiKit.fact("Banked so far", UiKit.ac(r.floor_banked), UiKit.GREEN if r.quota_met() else UiKit.NIXIE))
-	if r.quota_met():
-		q.add_child(UiKit.label("Target reached", 24, UiKit.GREEN))
-	var c: VBoxContainer = UiKit.card(v)
-	c.add_child(UiKit.fact("Credits this run", UiKit.ac(r.ledger), UiKit.NIXIE))
-	c.add_child(UiKit.fact("Drops left", str(r.drops_left)))
-	var f: HBoxContainer = UiKit.fact("Time left", "%.1f s" % float(r.floor_data()["fuse_s"]))
-	_fuse = f.get_child(1)
-	c.add_child(f)
-	if not r.relics.is_empty():
-		var names: Array[String] = []
-		for id: String in r.relics:
-			names.append(app.cfg.section("relics")[id]["name"])
-		var list: Label = UiKit.label("Relics: " + ", ".join(names), 22, UiKit.MUTED, true)
-		list.max_lines_visible = 2
-		list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		v.add_child(list)
-	if r.state == RunState.CHOOSE_ORB:
-		_build_aim(v)
-	v.add_child(UiKit.spacer())
-	v.add_child(UiKit.button("Pause", app.open_pause))
-
-
-func _build_picker(parent: Node, r: RunState) -> void:
-	first_focus = "Launch"
-	var v: VBoxContainer = UiKit.column(14)
-	v.custom_minimum_size.x = 540
-	parent.add_child(v)
-	v.add_child(UiKit.heading("Choose an orb", 40))
-	var list: VBoxContainer = UiKit.column(12)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.follow_focus = true
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var pad: MarginContainer = MarginContainer.new()
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for side: String in ["left", "right", "top", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, 10)
-	scroll.add_child(pad)
-	pad.add_child(list)
-	v.add_child(scroll)
-	if int(r.last_drop.get("stepped_in", 0)) > 0:
-		var news: Label = UiKit.label("A free brass orb took its place.", 24, UiKit.GREEN, true)
-		news.name = "SteppedIn"
-		v.add_child(news)
-		v.move_child(news, 1)
-	# The ones that can be dropped come first.
-	var resting: Array[OwnedOrb] = r.hopper.filter(func(o: OwnedOrb) -> bool: return r.locked.has(o.id))
-	for o: OwnedOrb in r.usable_orbs() + resting:
-		var locked: bool = r.locked.has(o.id)
-		var note: String = "Starts at %s" % UiKit.ac(roundi(Formulas.base_yield(app.cfg, o.value) * r.start_mult(o.id)))
-		if r.carried.has(o.id):
-			note += ", carrying x%.2f" % float(r.carried[o.id])
-		if locked:
-			note = "Safe. Back in play next floor."
-		var b: Button = orb_button(o.to_dict(), o.id, _pick.bind(o.id), note, locked)
-		b.toggle_mode = true
-		b.button_pressed = o.id == selected
-		list.add_child(b)
-	if not app.board.aim().is_empty() and app.needs_aim_hint() and app.tutorial == null:
-		_hint = UiKit.label("Move the launcher or drag the arrow first. Every spot bounces differently.", 24, UiKit.GOLD, true)
-		v.add_child(_hint)
-	if r.belt.has("foam") or r.foam_armed:
-		v.add_child(UiKit.button("Shatter-Foam ready" if r.foam_armed else "Use Shatter-Foam Coat", func() -> void: app.act(r.arm_foam()), "Foam", "armed" if r.foam_armed else ""))
-	if r.quota_met():
-		v.add_child(UiKit.button("Finish the floor", func() -> void: app.act(r.finish_floor()), "Finish"))
-	if app.cfg == r.cfg and int(r.floor_data().get("risk_pegs", 0)) > 0:
-		hint(v, "risk_peg", "Red risk pegs double the drop, but one hit in seven or so shatters the orb.")
-	if not r.belt.is_empty():
-		hint(v, "belt", "You have belt items. Their buttons appear during a drop, or here if they are used before one.")
-	if not r.carried.is_empty():
-		hint(v, "carrying", "This orb carries its multiplier into the next drop. Lose it, or miss the target, and that is gone too.")
-	_go = UiKit.primary(UiKit.button("Launch", app.board.request_launch))
-	_go.add_theme_font_size_override("font_size", 40)
-	_go.custom_minimum_size.y = 104
-	v.add_child(_go)
-	app.device_changed.connect(_name_launch)
-	_name_launch()
-
-
-func _name_launch() -> void:
-	_go.text = "Launch   (%s)" % Controls.keys("launch", app.using_pad)
-
-
-## The same four settings as on the launcher, as sliders for small changes.
-func _build_aim(parent: Node) -> void:
-	if app.board.aim().is_empty():
-		return
-	var c: VBoxContainer = UiKit.card(parent)
-	c.add_theme_constant_override("separation", 6)
-	c.add_child(UiKit.label("Fine tuning", 24, UiKit.MUTED))
-	var limits: Dictionary = app.board.aim_limits()
-	for row: Array in [["x", "Move", 0.1], ["angle", "Aim", 1.0], ["speed", "Power", 0.25], ["spin", "Spin", 1.0]]:
-		var key: String = row[0]
-		var h: HBoxContainer = UiKit.row(14)
-		var name_label: Label = UiKit.label(row[1], 24)
-		name_label.custom_minimum_size.x = 110
-		var bar: HSlider = HSlider.new()
-		bar.name = "aim_" + key
-		bar.min_value = limits[key][0]
-		bar.max_value = limits[key][1]
-		bar.step = row[2]
-		bar.custom_minimum_size.y = 40
-		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var value: Label = UiKit.number("", 24)
-		value.custom_minimum_size.x = 84
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		for n: Control in [name_label, bar, value]:
-			h.add_child(n)
-		c.add_child(h)
-		_sliders[key] = [bar, value]
-		bar.value_changed.connect(func(to: float) -> void: app.board.set_aim({key: to}))
-	app.board.aim_changed.connect(_show_aim)
-
-
-func _show_aim() -> void:
-	var a: Dictionary = app.board.aim()
-	if a.is_empty():
-		return
-	if app.needs_aim_hint() and (absf(a["x"] - _aim_start["x"]) > 0.3 or absf(a["angle"] - _aim_start["angle"]) > 3.0):
-		app.mark_seen("aim")
-		if _hint != null:
-			_hint.hide()
-	for key: String in _sliders:
-		(_sliders[key][0] as HSlider).set_value_no_signal(a[key])
-		(_sliders[key][1] as Label).text = ("%+.0f" if key in ["angle", "spin"] else "%.1f") % float(a[key])
-
-
-func _pick(id: String) -> void:
-	_last_pick = id
-	app.refresh()
-
-
-func _build_dropping(parent: Node, r: RunState) -> void:
-	var v: VBoxContainer = UiKit.column(18)
-	v.custom_minimum_size.x = 540
-	parent.add_child(v)
-	var y: VBoxContainer = UiKit.card(v, 0, UiKit.BRASS)
-	y.get_parent().name = "ValueCard"
-	_live_title = UiKit.label("If it lands now", 24, UiKit.MUTED, true)
-	y.add_child(_live_title)
-	_live = UiKit.number(UiKit.ac(r.live_yield([{}])), 64)
-	y.add_child(_live)
-	var o: OwnedOrb = r.orb_by_id(selected)
-	var c: VBoxContainer = UiKit.card(v)
-	c.add_child(UiKit.label("Orb at risk", 24, UiKit.RED))
-	c.add_child(orb_row(o.to_dict()))
-	if r.carried.has(o.id):
-		c.add_child(UiKit.label("Carrying x%.2f" % float(r.carried[o.id]), 24, UiKit.AMBER))
-	for id: String in r.belt:
-		var item: Dictionary = app.cfg.section("consumables")[id]
-		if item["timing"] == "drop" and not _usable.has(id):
-			_usable.append(id)
-			v.add_child(UiKit.button("%d: %s (%d)" % [_usable.size(), item["name"], r.belt.count(id)], _use.bind(id), id))
-	v.add_child(UiKit.spacer())
-	_build_nudges(v, r)
-
-
-## Shown only while the orb falls, when it can be used.
-func _build_nudges(parent: Node, r: RunState) -> void:
-	var c: VBoxContainer = UiKit.card(parent, 0, UiKit.BRASS)
-	var f: HBoxContainer = UiKit.fact("Nudges left", str(r.spec_for(selected).nudges), UiKit.NIXIE)
-	_nudges = f.get_child(1)
-	c.add_child(f)
-	c.add_child(UiKit.label("Push the falling orb a little.", 24, UiKit.MUTED, true))
-	var h: HBoxContainer = UiKit.row(12)
-	c.add_child(h)
-	var ways: Array[Array] = [["nudge_left", "←", Vector2.LEFT], ["nudge_up", "↑", Vector2.UP], ["nudge_right", "→", Vector2.RIGHT]]
-	var name_keys: Callable = func() -> void:
-		for i: int in ways.size():
-			(h.get_child(i) as Button).text = "%s  %s" % [ways[i][1], Controls.keys(ways[i][0], app.using_pad)]
-	for way: Array in ways:
-		var b: Button = UiKit.button("", app.nudge.bind(way[2]), way[0])
-		b.focus_mode = Control.FOCUS_NONE
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 72
+func _show_choice() -> void:
+	_show_tip("choose" if "choose" not in app.session.seen else "")
+	var hand := game.hand
+	var col := _centre(30)
+	col.add_child(UiKit.title("%d coins!" % hand, 96, UiKit.YELLOW))
+	var h := UiKit.row(50)
+	col.add_child(h)
+	var keep := UiKit.big(UiKit.button("Keep %d" % hand, func() -> void:
+		if game.keep():
+			_done_with_tip()
+			app.session.save()
+			_panel.get_child(0).hide()
+			_bank(hand, Vector2(board.stage.sim.bucket_x, GameData.board().bucket_y))
+			_after(1.2, _after_keep), "Keep"))
+	var twice := UiKit.big(UiKit.button("Double it %d" % (hand * 2), func() -> void:
+		if game.double_it():
+			_done_with_tip()
+			_next(), "Double"), UiKit.ORANGE, Color("a8480a"))
+	for b: Button in [keep, twice]:
+		b.custom_minimum_size = Vector2(470, 150)
+		b.add_theme_font_size_override("font_size", 58)
 		h.add_child(b)
-	name_keys.call()
-	app.device_changed.connect(name_keys)
 
+func _after_keep() -> void:
+	_show_phase()
 
-## The drop is settled; say how it ended while the board is still up.
-func show_landed() -> void:
-	var r: RunState = app.run()
-	if _live == null:
+func _show_cleared() -> void:
+	Sfx.play("floor_cleared" if not game.last_level() else "run_won")
+	_party.confetti()
+	var col := _centre(26)
+	col.add_child(UiKit.title("Level %d done!" % (game.level + 1), 130, UiKit.YELLOW))
+	if not _new_skins.is_empty():
+		var s := Skins.by_id(_new_skins[0])
+		col.add_child(UiKit.picture(Skins.view(s, 85.0), Vector2(220, 190)))
+		col.add_child(UiKit.title("New ball: %s!" % s.name, 58))
+		_new_skins = []
+	var c := CenterContainer.new()
+	col.add_child(c)
+	c.add_child(UiKit.big(UiKit.button("Next" if game.last_level() else "Pick a prize", func() -> void:
+		if game.go_on():
+			_next(), "Next")))
+
+func _show_prizes() -> void:
+	var col := _centre(44)
+	col.add_child(UiKit.title("Pick a prize", 100))
+	var h := UiKit.row(44)
+	col.add_child(h)
+	for id in game.offers:
+		var b := UiKit.button("", func() -> void:
+			if game.pick(id):
+				_burned = false
+				_next(), "Prize_" + id, "ui_buy")
+		UiKit.paint(b, "Button", UiKit.PAPER, PRIZE_COLORS[id], UiKit.INK)
+		b.custom_minimum_size = Vector2(430, 430)
+		var inside := UiKit.column(10)
+		inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(UiKit.full(inside))
+		inside.add_child(_prize_picture(id))
+		inside.add_child(UiKit.label(GameData.rules().prizes[id].text, 42))
+		h.add_child(b)
+
+func _prize_picture(id: String) -> Control:
+	var n := Node2D.new()
+	match id:
+		"gold", "pink":
+			var many: int = int(GameData.rules().prizes[id].count)
+			var spots := [Vector2(-72, 42), Vector2(72, 42), Vector2(0, -62)] if many == 3 else [Vector2(-78, 0), Vector2(78, 0)]
+			for at: Vector2 in spots:
+				var p := PegView.create(GameData.rules().prizes[id].place, 92.0)
+				p.position = at
+				n.add_child(p)
+		"bucket":
+			for front: bool in [false, true]:
+				var b := BucketView.create(66.0, front)
+				b.set_width(4.0)
+				b.position.y = -40
+				n.add_child(b)
+		"push":
+			n.draw.connect(func() -> void:
+				for side: float in [-1.0, 1.0]:
+					var a := PackedVector2Array([Vector2(side * 150, 0), Vector2(side * 88, -52), Vector2(side * 88, 52)])
+					n.draw_colored_polygon(a, UiKit.ORANGE)
+					a.append(a[0])
+					n.draw_polyline(a, Color("a8480a"), 6.0, true))
+			n.add_child(Skins.view(Skins.by_id(app.session.skin), 62.0))
+	return UiKit.picture(n, Vector2(360, 280))
+
+func _show_placing() -> void:
+	var gold := game.place_type == "big_gold"
+	var n := game.place_left
+	var text := "Tap %d peg%s to turn %s %s." % [n, "" if n == 1 else "s", "it" if n == 1 else "them", "gold" if gold else "pink"]
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	c.offset_top = 34
+	_panel.add_child(c)
+	c.add_child(UiKit.title(text, 66, UiKit.YELLOW if gold else Color("ff9ccf")))
+
+func _place(id: String) -> void:
+	if not game.place(id):
 		return
-	if r.state == RunState.DECISION:
-		_live_title.text = "Into the chute"
-		_live.text = UiKit.ac(r.decision["bank"])
+	Sfx.play("ui_buy")
+	board.stage.show_board(game.drop_config())
+	board.stage.art.pegs[id].hit()
+	board.stage.fx.burst(board._where(id).x, board._where(id).y, Vector2.UP, Color("ffd21f"), 18, 9.0)
+	app.session.save()
+	if game.phase == GameState.PLACE:
+		for c in _panel.get_children():
+			c.queue_free()
+		board.start_placing(game.free_pegs())
+		_show_placing()
 	else:
-		_live_title.text = drop_line(app.cfg, r.last_drop)
-		_live.text = UiKit.ac(r.last_drop["banked"])
+		board.placing = false
+		_after(0.7, _show_phase)
 
+# --- Big words -------------------------------------------------------------------
 
-func _use(id: String) -> void:
-	var r: RunState = app.run()
-	if r.state != RunState.DROPPING:
+func _centre(gap: int) -> VBoxContainer:
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.1, 0.25, 0.45)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel.add_child(UiKit.full(shade))
+	var c := UiKit.full(CenterContainer.new())
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(c)
+	var col := UiKit.column(gap)
+	c.add_child(col)
+	return col
+
+func _message(title: String, text: String, yes: String, action: Callable) -> VBoxContainer:
+	if game.phase == GameState.OUT:
+		Sfx.play("run_lost")
+	var col := _centre(0)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.box(UiKit.PAPER, UiKit.INK, 6, 54, 36))
+	col.add_child(p)
+	var inside := UiKit.column(30)
+	inside.custom_minimum_size.x = 760
+	p.add_child(inside)
+	inside.add_child(UiKit.label(title, 92))
+	inside.add_child(UiKit.label(text, 50, UiKit.SOFT))
+	inside.add_child(UiKit.big(UiKit.button(yes, action, "Yes")))
+	return inside
+
+## Words that show for a moment and are never in the way of a click.
+func _banner(text: String) -> void:
+	var l := UiKit.title(text, 170, UiKit.YELLOW)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(UiKit.full(l))
+	var t := l.create_tween()
+	t.tween_property(l, "modulate:a", 0.0, 0.4).set_delay(0.9)
+	t.tween_callback(l.queue_free)
+
+# --- Tips --------------------------------------------------------------------------
+
+func _show_tip(id: String) -> void:
+	tip = id
+	_bubble.visible = id != ""
+	var at: String = Tips.TEXT[id][1] if id != "" else ""
+	board.mark = at if at != "bar" else ""
+	hud.point_at_bar = at == "bar"
+	device_changed()
+
+## The player acted, so the tip has been read.
+func _done_with_tip() -> void:
+	if tip != "" and tip != "push":
+		app.session.mark_seen(tip)
+	_show_tip("")
+
+func device_changed() -> void:
+	if tip != "":
+		_bubble_text.text = Tips.text(tip, app.using_pad)
+		_seat_bubble()
+
+## Beside the ball, on the side with more room, above the first row of pegs.
+func _seat_bubble() -> void:
+	_bubble.reset_size()
+	var mid := size.x / 2.0
+	if tip == "choose":
+		_bubble.position = Vector2(mid - _bubble.size.x / 2.0, size.y * 0.78)
 		return
-	var useless: String = app.board.item_block(id)
-	if useless != "":
-		app.toast(useless.left(1).to_upper() + useless.substr(1) + ".")
-		return
-	var why: String = r.use_in_drop(id)
-	app.session.commit(why)
-	if why != "":
-		app.toast(why)
-		return
-	app.refresh()
-	app.board.use_consumable(id, app.cfg.section("consumables")[id])
-
-
-func _on_live(live: Dictionary) -> void:
-	_live.text = UiKit.ac(app.run().live_yield(live["pieces"]))
-	_fuse.text = "%.1f s" % float(live["fuse_left_s"])
-	_nudges.text = str(live["nudges_left"])
-
-
-## Before the buttons see it, so that the arrow keys nudge instead of moving focus.
-func _input(event: InputEvent) -> void:
-	if app.run() != null and app.run().state == RunState.CHOOSE_ORB and not app.is_blocked() and event.is_action_pressed("launch"):
-		get_viewport().set_input_as_handled()
-		app.board.request_launch()
-		return
-	if app.run() == null or app.run().state != RunState.DROPPING or app.has_overlay():
-		return
-	for pair: Array in [["nudge_left", Vector2.LEFT], ["nudge_right", Vector2.RIGHT], ["nudge_up", Vector2.UP]]:
-		if event.is_action_pressed(pair[0]):
-			app.nudge(pair[1])
-			get_viewport().set_input_as_handled()
-			return
-	for i: int in _usable.size():
-		if event.is_action_pressed("belt_%d" % (i + 1)):
-			get_viewport().set_input_as_handled()
-			_use(_usable[i])
-			return
-
-
-func _build_decision(parent: Node, r: RunState) -> void:
-	first_focus = "Bank"
-	var d: Dictionary = r.decision
-	var o: OwnedOrb = r.orb_by_id(d["orb_id"])
-	var v: VBoxContainer = UiKit.column(24)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	parent.add_child(v)
-	v.add_child(UiKit.heading("In the chute", 56))
-	v.add_child(orb_row(o.to_dict()))
-	var h: HBoxContainer = UiKit.row(28)
-	v.add_child(h)
-	var after: int = r.floor_banked + int(d["bank"])
-	var b: VBoxContainer = _option(h, UiKit.GREEN)
-	b.get_parent().name = "BankCard"
-	b.add_child(UiKit.heading("Bank it", 44, UiKit.GREEN))
-	b.add_child(UiKit.number("+" + UiKit.ac(d["bank"]), 48, UiKit.GREEN))
-	b.add_child(UiKit.fact("Floor total after", "%s of %s" % [after, UiKit.ac(r.quota())], UiKit.GREEN if after >= r.quota() else UiKit.IVORY))
-	b.add_child(UiKit.label(bank_text(r, o), 24, UiKit.IVORY, true))
-	b.add_child(UiKit.spacer())
-	b.add_child(UiKit.button("Bank " + UiKit.ac(d["bank"]), func() -> void: app.act(r.bank()), "Bank"))
-	var block: String = r.risk_block()
-	var k: VBoxContainer = _option(h, UiKit.RED if block == "" else UiKit.BRASS_DIM)
-	k.get_parent().name = "RiskCard"
-	k.add_child(UiKit.heading("Risk it", 44, UiKit.AMBER))
-	k.add_child(UiKit.number("x%.2f next drop" % float(d["carry"]), 48, UiKit.AMBER))
-	k.add_child(UiKit.fact("Next drop starts at", UiKit.ac(d["next_base"]), UiKit.AMBER))
-	k.add_child(UiKit.fact("Banked now", UiKit.ac(0)))
-	if int(d["flat"]) > 0:
-		k.add_child(UiKit.label("Only the multiplier carries over. The %s in flat credits from this drop is given up." % UiKit.ac(d["flat"]), 24, UiKit.IVORY, true))
-	else:
-		k.add_child(UiKit.label("Only the multiplier carries over. Flat credits from a drop never do.", 24, UiKit.IVORY, true))
-	var paid: int = Formulas.shards(app.cfg, o, "furnace")
-	k.add_child(UiKit.label("Lose the next drop, or miss the target, and you lose the orb (worth %s) and everything it carries.%s" % [UiKit.ac(o.value), " You would get about %d shards." % paid if paid > 0 else ""], 24, UiKit.RED, true))
-	k.add_child(UiKit.spacer())
-	if block != "":
-		k.add_child(UiKit.label("Not possible: %s." % block, 24, UiKit.MUTED, true))
-	k.add_child(UiKit.button("Risk the orb", func() -> void: app.act(r.risk()), "Risk", block))
-
-
-## What banking means for the orb. A free one only comes back in runs without refills.
-static func bank_text(r: RunState, o: OwnedOrb) -> String:
-	var text: String = "The orb is safe. It sits out the rest of this floor and is back on the next one."
-	if o.loaner and r.terms["refill"]:
-		text = "The orb has done its work."
-	return text + (" A free brass orb takes its place." if r.is_replaced(o.id) else "")
-
-
-func _option(parent: Node, border: Color) -> VBoxContainer:
-	var c: VBoxContainer = UiKit.card(parent, 0, border)
-	(c.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	(c.get_parent() as Control).custom_minimum_size.y = 620
-	return c
+	var x := board.position.x + board.point(Vector2(board.stage.x, 0)).x
+	var edge := board.position.x + board.point(Vector2.ZERO).x
+	var y := board.position.y + board.point(Vector2(0, 0.85)).y
+	if tip == "push":
+		var ball := board.stage.sim.ball
+		x = board.position.x + board.point(Vector2(ball.x, 0)).x
+		y = board.position.y + board.point(Vector2(0, ball.y - 0.9)).y
+	var gap := 2.1 * BoardStage.PX * board.stage.scale.x
+	_bubble.position = Vector2(x + gap if x < mid else x - gap - _bubble.size.x, y)
+	_bubble.position.x = clampf(_bubble.position.x, edge, size.x - edge - _bubble.size.x)

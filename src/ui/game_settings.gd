@@ -2,46 +2,46 @@ class_name GameSettings
 extends RefCounted
 ## Player preferences, kept apart from the save so a damaged one costs nothing.
 
+const FILE := "user://simple_settings.cfg"
+## The full version's settings. Only read, and only before this version has its own.
+const OLD_FILE := "user://settings.cfg"
+
+const LEVELS: Array[String] = ["master", "music", "effects"]
+const SWITCHES: Array[String] = ["calm_sounds", "fullscreen", "screen_shake"]
+
 var path: String
-var master: float = 0.8
-var music: float = 0.8
-var effects: float = 1.0
-var calm_sounds: bool = false
-var fullscreen: bool = false
-var screen_shake: bool = true
-var reduced_motion: bool = false
+var master := 0.8
+var music := 0.8
+var effects := 1.0
+var calm_sounds := false
+var fullscreen := false
+var screen_shake := true
 
-
-func _init(file_path: String = "user://settings.cfg") -> void:
+func _init(file_path: String = FILE) -> void:
 	path = file_path
 
-
-func load_file() -> void:
-	var f: ConfigFile = ConfigFile.new()
-	if f.load(path) != OK:
+func load_file(old_path: String = OLD_FILE) -> void:
+	var f := ConfigFile.new()
+	if f.load(path) != OK and f.load(old_path) != OK:
 		return
-	for k: String in ["master", "music", "effects"]:
-		set(k, clampf(float(f.get_value("settings", k, get(k))), 0.0, 1.0))
-	calm_sounds = f.get_value("settings", "calm_sounds", calm_sounds) == true
-	fullscreen = f.get_value("settings", "fullscreen", fullscreen) == true
-	screen_shake = f.get_value("settings", "screen_shake", screen_shake) == true
-	reduced_motion = f.get_value("settings", "reduced_motion", reduced_motion) == true
-
+	for k in LEVELS:
+		var v: Variant = f.get_value("settings", k, get(k))
+		if v is float or v is int:
+			set(k, clampf(float(v), 0.0, 1.0))
+	for k in SWITCHES:
+		set(k, f.get_value("settings", k, get(k)) == true)
 
 func save_file() -> void:
-	var f: ConfigFile = ConfigFile.new()
-	for k: String in ["master", "music", "effects", "calm_sounds", "fullscreen", "screen_shake", "reduced_motion"]:
+	var f := ConfigFile.new()
+	for k in LEVELS + SWITCHES:
 		f.set_value("settings", k, get(k))
 	f.save(path)
 
-
 func apply_sound() -> void:
-	for k: String in ["master", "music", "effects"]:
+	for k in LEVELS:
 		Sfx.volume(k, get(k))
 	Sfx.calm(calm_sounds)
 
-
 func apply_window() -> void:
-	var want: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != fullscreen:
-		DisplayServer.window_set_mode(want)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)

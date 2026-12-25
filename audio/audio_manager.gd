@@ -37,20 +37,14 @@ var _stem_level := {"aiming": 1.0, "flight": 0.0, "heat": 0.0}
 var _stem_target := {"aiming": 1.0, "flight": 0.0, "heat": 0.0}
 var _track := ""
 var _track_level := {"hub": 0.0, "game": 0.0}
-var _draft_level := 0.0
-var _draft_target := 0.0
-var _klaxon_rate := 0.0
-var _klaxon_next := 0.0
 var _queue: Array[Dictionary] = []
 var _last_hit := {}
-var _milestones_done := {}
 var _slowmo_until := 0.0
 var _slowmo_players: Array[AudioStreamPlayer] = []
 var _now := 0.0                        ## Real milliseconds, advanced once a frame.
 var _stage: Object
 var _in_drop := false
 var _own_track := false                ## The board started the music, not the menus.
-var _fuse_state := 0
 var _bank_until := 0.0
 var _warned := {}
 
@@ -73,7 +67,7 @@ func _ready() -> void:
 # --- Events from the game ------------------------------------------------------
 
 func connect_stage(stage: Object) -> void:
-	if stage == null or not (stage.has_signal("impact") and stage.has_signal("board_event")):
+	if stage == null or not (stage.has_signal("impact") and stage.has_signal("board_event")) or stage.has_meta("silent"):
 		return
 	_stage = stage
 	if stage.is_connected("impact", on_impact):
@@ -86,8 +80,7 @@ func connect_stage(stage: Object) -> void:
 	if stage is Node:
 		stage.tree_exited.connect(_on_stage_left.bind(stage), CONNECT_DEFERRED)
 
-## The app takes the board out and puts it straight back when it redraws a screen.
-## That is why this runs deferred and looks again.
+## Deferred, because the next screen may bring a new board at once.
 func _on_stage_left(stage: Variant) -> void:
 	if is_instance_valid(stage) and (stage != _stage or stage.is_inside_tree()):
 		return
@@ -101,22 +94,17 @@ func on_impact(e: Dictionary) -> void:
 	if not _in_drop:          # replays send no launch event
 		start_drop()
 	impact(str(e.get("material", "")), str(e.get("surface", "")), str(e.get("element_type", "")), float(e.get("impulse", 0.0)),
-		float(e.get("x", NAN)), int(e.get("hits", 0)), "%s:%s" % [e.get("orb", 0), e.get("element", "")])
+		float(e.get("x", NAN)), int(e.get("hits", 0)), str(e.get("element", "")))
 
 ## board_event repeats every impact, so those are skipped here. Types with no sound are ignored.
-## A "chute" event plays the orb landing. The bells need the payout: call bank().
+## A "bucket" event plays the ball landing. The bells need the payout: call bank().
 func on_board_event(e: Dictionary) -> void:
 	var x := float(e.get("x", NAN))
-	if e.get("type", "") in ["chute", "bypass", "furnace", "shatter", "aborted"]:
+	if e.get("type", "") in ["bucket", "fire"]:
 		end_slowmo()          # the outcome lands at full level
 	match str(e.get("type", "")):
 		"impact":
 			pass
-		"orb_hit":
-			# Orb pairs carry speed, not impulse. Mass is close to 1, so speed in m/s stands in for it.
-			impact(str(e.get("material", "")), "orb", "", float(e.get("speed", 0.0)) * 0.4, x, 0, "%s+%s" % [e.get("orb", 0), e.get("other", 0)])
-		"fuse":
-			set_fuse(int(e.get("state", 0)))
 		"launch":
 			start_drop()
 			play("release", x)
@@ -125,9 +113,6 @@ func on_board_event(e: Dictionary) -> void:
 				start_slowmo()
 			else:
 				end_slowmo()
-		"aborted":
-			end_drop()
-			play(config.game_events["aborted"], x)
 		"finished":
 			end_drop()
 		var type:
@@ -140,12 +125,10 @@ func on_board_event(e: Dictionary) -> void:
 ## Call once when a drop starts, before its impacts.
 func start_drop() -> void:
 	_in_drop = true
-	_milestones_done.clear()
 	_last_hit.clear()
-	stop_loop("charge")
 	set_flight(true)
 
-## hits is how many scoring pegs this orb has struck, counting this one.
+## hits is how many pegs this ball has struck, counting this one.
 func impact(material: String, surface: String, element: String, impulse: float, x := NAN, hits := 0, key := "") -> void:
 	var now := _now
 	if key != "":
@@ -158,8 +141,6 @@ func impact(material: String, surface: String, element: String, impulse: float, 
 	if hits > 0 and element in config.chime_elements:
 		if not _chime(hits, x):
 			body_extra = config.chime_overflow_db
-	elif element in config.hazard_elements:
-		play("hazard_tritone", x)
 	var strength := strength_of(impulse)
 	var mat: String = config.bodies.get(material, "brass")
 	# The recordings differ in loudness by strength. Cancel that so level follows impulse smoothly.
@@ -168,8 +149,6 @@ func impact(material: String, surface: String, element: String, impulse: float, 
 			1.0 + _rng.randf_range(-config.body_pitch_random, config.body_pitch_random)):
 		stats.body += 1
 	var surf: String = config.surfaces.get(surface, "brass_pin")
-	if calm_mode and surf == "risk_peg":
-		surf = "risk_peg_calm"
 	if _voice(_surfaces, _pick("surface/" + surf), level + config.surface_db + body_extra, x, "SFX"):
 		stats.surface += 1
 	sound_played.emit("hit_" + surf, x)
@@ -184,9 +163,6 @@ func impact_db(impulse: float) -> float:
 	return lerpf(config.quiet_db, 0.0, t)
 
 func _chime(hits: int, x: float) -> bool:
-	if config.milestones.has(hits) and not _milestones_done.has(hits):
-		_milestones_done[hits] = true
-		play(config.milestones[hits], x)
 	var free := _free(_chimes)
 	if free == null:
 		stats.chime_overflow += 1
@@ -246,15 +222,7 @@ func start_loop(sound: String, level_db := 0.0) -> void:
 func stop_loop(sound: String) -> void:
 	_loops[sound].stop()
 
-## 0 to 1. The ratchet runs faster as the spring tightens.
-func set_charge(amount: float) -> void:
-	if amount <= 0.0:
-		stop_loop("charge")
-		return
-	start_loop("charge", lerpf(-8.0, 0.0, amount))
-	_loops["charge"].pitch_scale = lerpf(0.8, 1.35, amount)
-
-# --- Music and furnace ---------------------------------------------------------------
+# --- Music ---------------------------------------------------------------
 
 ## "hub", "game" or "" for none.
 func set_track(track: String) -> void:
@@ -270,7 +238,6 @@ func set_track(track: String) -> void:
 		start_loop("furnace_idle")
 	else:
 		stop_loop("furnace_idle")
-		set_fuse(0)
 
 func set_flight(on: bool) -> void:
 	_stem_target.flight = 1.0 if on else 0.0
@@ -278,23 +245,10 @@ func set_flight(on: bool) -> void:
 func set_heat(amount: float) -> void:
 	_stem_target.heat = clampf(amount, 0.0, 1.0)
 
-func set_fuse(state: int) -> void:
-	var f: Dictionary = config.fuse_levels.get(state, config.fuse_levels[0])
-	set_heat(f.heat)
-	_draft_target = f.draft
-	if f.klaxon > 0.0 and _klaxon_rate <= 0.0:
-		_klaxon_next = _now
-	_klaxon_rate = f.klaxon
-	if f.has("enter") and state > _fuse_state:      # an added fuse can step it back
-		play(f.enter)
-	_fuse_state = state
-
-## Call when the last orb is done.
+## Call when the ball is done.
 func end_drop() -> void:
 	_in_drop = false
-	stop_loop("charge")
 	set_flight(false)
-	set_fuse(0)
 	end_slowmo()
 
 # --- Slow motion -----------------------------------------------------------------------
@@ -353,10 +307,6 @@ func _process(delta: float) -> void:
 	if _slowmo_until > 0 and now >= _slowmo_until:
 		end_slowmo()
 	_run_queue(now)
-	var held: bool = is_instance_valid(_stage) and _stage.get("paused") == true
-	if _klaxon_rate > 0.0 and now >= _klaxon_next and not held:
-		play("klaxon")
-		_klaxon_next = now + 1000.0 / _klaxon_rate
 	_fade_slowmo(dt)
 	for i in STEMS.size():
 		var s := STEMS[i]
@@ -369,12 +319,6 @@ func _process(delta: float) -> void:
 		p.volume_db = _fade_db(_track_level[t])
 		if was > 0.0 and _track_level[t] == 0.0:
 			p.stop()
-	_draft_level = move_toward(_draft_level, 0.0 if held else _draft_target, dt / (0.3 if held else 2.5))
-	if _draft_level > 0.0:
-		start_loop("furnace_draft", _fade_db(_draft_level))
-		_loops["furnace_draft"].pitch_scale = lerpf(0.85, 1.25, _draft_level)
-	elif _loops["furnace_draft"].playing:
-		stop_loop("furnace_draft")
 
 func _run_queue(now: float) -> void:
 	var due := _queue.filter(func(q: Dictionary) -> bool: return q.at <= now)
@@ -510,7 +454,6 @@ func _load_all() -> void:
 			_streams["body/%s_%s" % [m, s]] = _variants("impacts/body/%s_%s" % [m, s], 5)
 	for s: String in config.surfaces.values():
 		_streams["surface/" + s] = _variants("impacts/surface/" + s, 5)
-	_streams["surface/risk_peg_calm"] = _variants("calm/risk_peg_calm", 5)
 	_streams["chime"] = range(1, config.chime_count + 1).map(func(i: int) -> AudioStream: return _load("chimes/chime_%02d.wav" % i))
 	for id: String in config.sounds:
 		var d: Dictionary = config.sounds[id]

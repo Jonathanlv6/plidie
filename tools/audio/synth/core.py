@@ -162,6 +162,8 @@ def level(x, target, measure=loud_short, ceiling=-1.5):
 
 def save(rel, x, loop=False):
     p = os.path.join(OUT, rel)
+    # The scripts also know sounds of the earlier, full version. Only those still in use are made again.
+    if not os.path.exists(os.path.join(ROOT, "audio", rel)): return rel
     os.makedirs(os.path.dirname(p), exist_ok=True)
     x = np.asarray(x)
     if rel.endswith(".ogg"):

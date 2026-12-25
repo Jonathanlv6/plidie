@@ -14,22 +14,20 @@ extends Resource
 @export var quiet_db := -20.0          ## Level at impulse_min, relative to a full hit.
 @export var strength_steps := PackedFloat32Array()  ## Impulses where medium and hard begin.
 @export var strength_loudness := {}    ## Built-in loudness of each recorded strength, in dB.
-@export var body_pitch_random := 0.04  ## Orb body only. Surfaces and chimes are never repitched.
+@export var body_pitch_random := 0.04  ## Ball body only. Surfaces and chimes are never repitched.
 @export var body_db := 0.0
 @export var surface_db := 0.0
 @export var body_voices := 14
 @export var surface_voices := 14
-@export var retrigger_ms := 45         ## The same orb and peg cannot sound again sooner than this.
+@export var retrigger_ms := 45         ## The same peg cannot sound again sooner than this.
 @export var bodies := {}               ## Game material -> sound material.
 @export var surfaces := {}             ## Event surface -> surface sound.
 
 @export_group("Chimes")
 @export var chime_elements := PackedStringArray()   ## Element types that climb the scale.
-@export var hazard_elements := PackedStringArray()  ## Element types that play the tritone clunk.
 @export var chime_count := 14          ## Later hits hold the top note.
 @export var chime_voices := 10
 @export var chime_overflow_db := -8.0  ## Body level when every chime voice is busy.
-@export var milestones := {}           ## Hit count -> sound.
 
 @export_group("Events")
 @export var sounds := {}               ## Name -> {file, n (variants), bus, db, loop}.
@@ -39,9 +37,6 @@ extends Resource
 @export var after_bank := PackedStringArray()       ## Result sounds that wait for a cash-in to finish.
 @export var payout_tiers := PackedInt32Array()      ## Payouts where tiers 2, 3 and 4 begin.
 @export var coin_rattle_tier := 3
-
-@export_group("Furnace")
-@export var fuse_levels := {}          ## Fuse state -> {heat, draft, klaxon (dings a second), enter (sound)}.
 
 @export_group("Music")
 @export var stem_db := {}

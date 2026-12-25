@@ -1,7 +1,0 @@
-{
-  "floors": [
-    {"collapse_stage": 0, "fuse_s": 16.0, "chute_width": 3.20, "chute_speed": 3.0, "chute_travel": 2.2, "risk_pegs": 2},
-    {"collapse_stage": 1, "fuse_s": 14.0, "chute_width": 2.60, "chute_speed": 3.0, "chute_travel": 3.0, "risk_pegs": 4},
-    {"collapse_stage": 2, "fuse_s": 12.5, "chute_width": 2.35, "chute_speed": 4.2, "chute_travel": 3.2, "risk_pegs": 6}
-  ]
-}

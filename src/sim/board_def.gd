@@ -1,21 +1,18 @@
 class_name BoardDef
 extends RefCounted
-## A board turned into flat collider arrays plus a lookup grid. Never changes
-## during a drop, so previews and replays can share one.
+## One level's board as flat collider arrays plus a lookup grid. Never changes
+## during a drop, so previews and copies can share one.
 
-const REACH := 0.75 ## Largest orb radius plus the furthest one sub-step can move, plus slack.
+const REACH := 0.75 ## Ball radius, plus the furthest one sub-step can move, plus slack.
+const MARKS := {"o": "peg", "G": "gold", "P": "pink", "X": "bumper"}
 
-var id := ""
 var raw := {}
-var width := 20.0
-var height := 30.0
-var elements: Array[Dictionary] = []   ## Merged element data, in file order.
+var width := 0.0
+var height := 0.0
+var elements: Array[Dictionary] = []
 var index := {}                        ## Element id -> index.
 var wall_index := 0
-var lip_index := 0
-var shutter_index := 0
-var tulips: Array[int] = []
-var chuckers: Array[int] = []
+var rim_index := 0
 
 # One entry per collider. Circles have a == b.
 var ax := PackedFloat64Array()
@@ -25,57 +22,56 @@ var by := PackedFloat64Array()
 var cr := PackedFloat64Array()
 var owner := PackedInt32Array()
 var grid: Array[PackedInt32Array] = []
-var grid_w := 20
-var grid_h := 30
+var grid_w := 0
+var grid_h := 0
 
-## peg_changes maps an element id to a new type, such as {"a3": "mult_peg"}.
-## "" removes a peg. The ids of open studs work too, and start empty.
-static func build(board_id: String, peg_changes := {}, risk_count := 0) -> BoardDef:
+## The pegs and bumpers of a level: [{id, type, x, y}]. Ids look like "r2c5" and mean
+## the same place on every level.
+static func cells(level: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var b := GameData.board()
+	var rows: Array = GameData.levels()[level].rows
+	for r in rows.size():
+		var row: String = rows[r]
+		var first := 1 if row.length() == 10 else 2
+		for i in row.length():
+			if MARKS.has(row[i]):
+				var c := first + 2 * i
+				out.append({"id": "r%dc%d" % [r, c], "type": MARKS[row[i]],
+					"x": Det.q(b.first_x + b.half_step * c), "y": Det.q(b.first_y + b.row_step * r)})
+	return out
+
+## changes maps a peg's id to its new type, such as {"r2c5": "big_gold"}.
+static func build(level: int, changes := {}) -> BoardDef:
 	var d := BoardDef.new()
-	d._build(GameData.board(board_id), peg_changes, risk_count)
+	d._build(level, changes)
 	return d
 
-func _build(data: Dictionary, peg_changes: Dictionary, risk_count: int) -> void:
-	raw = data
-	id = data.id
-	width = data.width
-	height = data.height
-	var types := GameData.elements()
-	var risk: Array = (data.risk_slots as Array).slice(0, risk_count)
-	for e: Dictionary in data.elements:
-		var type: String = e.type
-		if e.id in risk:
-			type = "risk_peg"
-		if peg_changes.has(e.id):
-			type = peg_changes[e.id] if peg_changes[e.id] != "" else "empty"
-		_add(e.id, type, types[type], e)
-	for e: Dictionary in data.get("studs", []):
-		var type: String = peg_changes.get(e.id, "")
-		_add(e.id, type if type != "" else "empty", types[type if type != "" else "empty"], e)
-	wall_index = _add("wall", "wall", types.wall, {})
-	lip_index = _add("chute_lip", "chute_lip", types.chute_lip, {})
-	shutter_index = _add("shutter", "shutter", types.shutter, {})
+func _build(level: int, changes: Dictionary) -> void:
+	raw = GameData.board()
+	width = raw.width
+	height = raw.height
+	for e in cells(level):
+		_add(e.id, changes.get(e.id, e.type), e)
+	for i in raw.ramps.size():
+		_add("ramp%d" % i, "ramp", {"points": raw.ramps[i]})
+	wall_index = _add("wall", "wall", {})
+	rim_index = _add("rim", "rim", {})
 	_build_grid()
 
-func _add(eid: String, type: String, defaults: Dictionary, e: Dictionary) -> int:
-	var m := {"flat_ac": 0.0, "add_mult": 0.0, "comp_mult": 1.0, "one_hit": false, "risk": 0.0, "kick": 0.0, "restitution": 0.5, "friction": 0.1}
-	m.merge(defaults, true)
-	m.merge(e, true)
-	m.id = eid
+func _add(id: String, type: String, place: Dictionary) -> int:
+	var m := {"coins": 0.0, "times": 1.0, "every_hit": false, "kick": 0.0}
+	m.merge(place, true)
+	m.merge(GameData.elements()[type], true)
+	m.id = id
 	m.type = type
 	var i := elements.size()
 	elements.append(m)
-	index[eid] = i
-	match m.shape:
-		"circle":
-			_collider(m.x, m.y, m.x, m.y, m.r, i)
-			if type == "tulip":
-				tulips.append(i)
-		"segment":
-			for k in range(1, m.points.size()):
-				_collider(m.points[k - 1][0], m.points[k - 1][1], m.points[k][0], m.points[k][1], m.r, i)
-		"sensor":
-			chuckers.append(i)
+	index[id] = i
+	if m.shape == "circle":
+		_collider(m.x, m.y, m.x, m.y, m.r, i)
+	elif m.shape == "segment":
+		_collider(m.points[0][0], m.points[0][1], m.points[1][0], m.points[1][1], m.r, i)
 	return i
 
 func _collider(x1: float, y1: float, x2: float, y2: float, r: float, i: int) -> void:

@@ -1,18 +1,10 @@
 {
-  "empty":      {"shape": "none", "surface": ""},
-  "pin":        {"shape": "circle", "r": 0.22, "restitution": 0.62, "friction": 0.15, "surface": "brass", "add_mult": 0.02},
-  "add_peg":    {"shape": "circle", "r": 0.28, "restitution": 0.65, "friction": 0.12, "surface": "coin", "flat_ac": 25, "one_hit": true},
-  "mult_peg":   {"shape": "circle", "r": 0.30, "restitution": 0.70, "friction": 0.10, "surface": "bronze", "add_mult": 0.25, "one_hit": true},
-  "compound_peg": {"shape": "circle", "r": 0.30, "restitution": 0.72, "friction": 0.08, "surface": "silver", "comp_mult": 1.12, "one_hit": true},
-  "risk_peg":   {"shape": "circle", "r": 0.32, "restitution": 0.60, "friction": 0.10, "surface": "glass", "comp_mult": 2.0, "one_hit": true, "risk": 0.15},
-  "bumper":     {"shape": "circle", "r": 1.10, "restitution": 0.88, "friction": 0.20, "surface": "bumper", "kick": 6.0},
-  "small_bumper": {"shape": "circle", "r": 0.75, "restitution": 0.88, "friction": 0.20, "surface": "bumper", "kick": 6.0},
-  "gate_post":  {"shape": "circle", "r": 0.22, "restitution": 0.62, "friction": 0.15, "surface": "brass"},
-  "chucker":    {"shape": "sensor", "half_width": 0.725, "surface": "bell"},
-  "tulip":      {"shape": "circle", "r": 0.60, "restitution": 0.55, "friction": 0.15, "surface": "brass", "open_width": 3.0, "open_ticks": 1440, "comp_mult": 1.35, "hold_ticks": 48, "eject_x": 7.0, "eject_y": 2.0},
-  "rail":       {"shape": "segment", "r": 0.10, "restitution": 0.60, "friction": 0.12, "surface": "wood"},
-  "cheek":      {"shape": "segment", "r": 0.10, "restitution": 0.30, "friction": 0.10, "surface": "iron"},
-  "wall":       {"shape": "wall", "restitution": 0.70, "friction": 0.15, "surface": "wood"},
-  "chute_lip":  {"shape": "chute", "restitution": 0.84, "friction": 0.14, "surface": "lip"},
-  "shutter":    {"shape": "chute", "restitution": 0.50, "friction": 0.14, "surface": "shutter"}
+  "peg":      {"shape": "circle", "r": 0.32, "bounce": 0.68, "friction": 0.18, "surface": "peg", "coins": 1},
+  "gold":     {"shape": "circle", "r": 0.60, "bounce": 0.68, "friction": 0.18, "surface": "gold", "coins": 5},
+  "big_gold": {"shape": "circle", "r": 0.60, "bounce": 0.68, "friction": 0.18, "surface": "gold", "coins": 10},
+  "pink":     {"shape": "circle", "r": 0.60, "bounce": 0.68, "friction": 0.18, "surface": "pink", "times": 2},
+  "bumper":   {"shape": "circle", "r": 1.00, "bounce": 0.80, "friction": 0.18, "surface": "bumper", "coins": 1, "every_hit": true, "kick": 9.0},
+  "ramp":     {"shape": "segment", "r": 0.12, "bounce": 0.45, "friction": 0.15, "surface": "wood"},
+  "wall":     {"shape": "wall", "bounce": 0.70, "friction": 0.15, "surface": "wood"},
+  "rim":      {"shape": "bucket", "bounce": 0.55, "friction": 0.15, "surface": "rim"}
 }

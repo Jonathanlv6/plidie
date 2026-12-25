@@ -22,17 +22,17 @@ static func play(sound: String) -> void:
 	_tell("play", [sound])
 
 
-static func bank(credits: int) -> void:
-	_tell("bank", [float(credits)])
+static func bank(coins: int) -> void:
+	_tell("bank", [float(coins)])
 
 
 static func track(name: String) -> void:
 	_tell("set_track", [name])
 
 
-## The launcher's power, 0 to 1. 0 is silent.
-static func charge(amount: float) -> void:
-	_tell("set_charge", [amount])
+## Tense music while a ball is doubled.
+static func tense(on: bool) -> void:
+	_tell("set_heat", [1.0 if on else 0.0])
 
 
 static func calm(on: bool) -> void:

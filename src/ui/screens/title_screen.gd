@@ -1,39 +1,46 @@
 class_name TitleScreen
 extends Screen
+## Play, Balls, Settings, Quit, beside a board that plays by itself.
 
+var _stage := BoardStage.new()
+var _rng := RandomNumberGenerator.new()
 
 func build() -> void:
-	add_child(TitlePoster.new())
-	var h: HBoxContainer = UiKit.row(80)
-	add_child(h)
-	var left: VBoxContainer = UiKit.column(18)
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	left.custom_minimum_size.x = 640
-	h.add_child(left)
-	left.add_child(UiKit.heading(String(ProjectSettings.get_setting("application/config/name")).to_upper(), 104))
-	left.add_child(UiKit.label("Get the orb out before the furnace does.", 30, UiKit.MUTED))
-	left.add_child(UiKit.label("", 10))
-	if app.run() != null:
-		left.add_child(UiKit.button("Continue run (floor %d)" % (app.run().floor_index + 1), app.go.bind("run"), "Continue"))
-	elif not app.session.profile.tutorial_done:
-		# The first time, playing starts with the guided run.
-		left.add_child(UiKit.button("Play", app.open_tutorial, "Play"))
-	else:
-		left.add_child(UiKit.button("New run", app.go.bind("loadout"), "NewRun"))
-	if app.run() != null or app.session.profile.tutorial_done:
-		left.add_child(UiKit.button("Tutorial" if app.session.profile.tutorial_saved.is_empty() else "Continue the tutorial", app.open_tutorial, "Tutorial"))
-	left.add_child(UiKit.button("Collection", app.go.bind("collection")))
-	left.add_child(UiKit.button("Settings", app.open_settings))
-	left.add_child(UiKit.button("Quit", app.quit_game))
-	h.add_child(UiKit.spacer())
-	var side: VBoxContainer = UiKit.column()
-	side.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_child(side)
-	var p: Profile = app.session.profile
-	var c: VBoxContainer = UiKit.card(side, 560)
-	c.add_child(UiKit.heading("What you own", 36))
-	c.add_child(UiKit.fact("Credits", UiKit.ac(p.credits), UiKit.NIXIE))
-	c.add_child(UiKit.fact("Shards", str(p.shards), UiKit.NIXIE))
-	c.add_child(UiKit.fact("Orbs", str(p.vault.size())))
-	c.add_child(UiKit.fact("Runs won", "%d of %d" % [p.runs_won, p.runs_started]))
-	c.add_child(UiKit.fact("Best run", UiKit.ac(p.best_net)))
+	name = "title"
+	first_focus = "Play"
+	_stage.set_meta("silent", true) # The audio manager leaves this one alone.
+	add_child(_stage)
+	_stage.drop_finished.connect(func(_r: Dictionary) -> void:
+		create_tween().tween_callback(_demo).set_delay(0.9))
+	resized.connect(_fit)
+	_fit()
+	_demo()
+	var shade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.38, 0.62])
+	g.gradient.colors = PackedColorArray([UiKit.NIGHT, UiKit.NIGHT, Color(UiKit.NIGHT, 0.0)])
+	shade.texture = g
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UiKit.full(shade))
+	var col := UiKit.column(26)
+	col.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	col.offset_left = 130
+	col.offset_right = 690
+	add_child(col)
+	var logo := UiKit.title("PliDie", 190, UiKit.YELLOW)
+	col.add_child(logo)
+	col.add_child(UiKit.big(UiKit.button("Play", app.play, "Play")))
+	for b: Array in [["Balls", app.go.bind("balls")], ["Settings", app.open_settings], ["Quit", app.quit_game]]:
+		col.add_child(UiKit.button(b[0], b[1], b[0]))
+
+func _fit() -> void:
+	var b := GameData.board()
+	_stage.scale = Vector2.ONE * size.y * 1.02 / (b.height * BoardStage.PX)
+	_stage.position = Vector2(size.x - b.width * BoardStage.PX * _stage.scale.x * 0.80, -size.y * 0.01)
+
+func _demo() -> void:
+	_stage.prepare({"level": 3, "seed": _rng.randi(), "skin": app.session.skin})
+	_stage.set_x(_rng.randf_range(9.0, 24.0))
+	var t := create_tween()
+	t.tween_callback(func() -> void: _stage.launch()).set_delay(0.8)
